@@ -106,9 +106,9 @@ Write and compile supported custom indicators, then add them to a chart. The scr
 
 ### For Windows users
 
-The source code can be downloaded without development tools: open the repository's **Code** menu and choose **Download ZIP**. This downloads the project source, which is intended for developers and is not a ready-to-run Windows application.
+**Windows testing pre-release:** [Download VenomCandle v0.1.0](https://github.com/Mayank-Golchha/Venom-Candle/releases/tag/v0.1.0) for the installer, portable ZIP, source archive, and SHA256 checksums. The release is marked as a pre-release because validation on a clean Windows 10/11 machine is still pending. It has been exercised on the developer workstation; please use the included clean-Windows test guide and report issues.
 
-A ready-to-install Windows build is not currently published. A standalone installer and portable ZIP will be linked here when a release has completed clean-machine testing. The executable depends on its runtime DLLs and adjacent configuration, font, shader, and asset files, so the `.exe` by itself is not a complete app.
+The source code can also be downloaded without development tools: open the repository's **Code** menu and choose **Download ZIP**. That source archive is intended for developers. The release installer and portable ZIP contain the application and its runtime files; the `.exe` by itself is not a complete app.
 
 ### Try the standalone chart demo
 

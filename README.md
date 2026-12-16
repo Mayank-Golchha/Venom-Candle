@@ -65,6 +65,23 @@ Indicators can be added as chart overlays or separate panes. The built-in menu c
 
 ![Venom Candle technical indicator list, including chart overlays and pane indicators](assets/indicators.png)
 
+## Tools menu
+
+Open **Tools** in the chart's top bar to switch the selected chart pane to a market tool. Use the **+** button beside a tool to open it in a separate window instead. A pane shows one tool at a time; tools in other panes can stay open. Options tools appear only when the selected broker supports options data.
+
+| Tool | What it shows |
+| --- | --- |
+| Chart | Returns the selected pane to its candlestick chart. |
+| DOM (Depth of Market) | A price ladder of available bids and asks, including displayed size and order counts when the data feed provides them. The current market price is highlighted. Some instruments or feeds do not provide market depth. |
+| Time & Sales | Recent trades with time, price, size, and an estimated buy/sell side. The side is inferred from quotes or the tick rule; it is not a broker-confirmed trade classification. |
+| Options Chain | Calls and puts organized by expiry and strike, with last price, open interest and its change, implied volatility, and option Greeks such as delta, gamma, theta, vega, and rho. |
+| Options Flow | Captures premium movement in subscribed option contracts and summarizes call/put premiums, net premium drift, and flow skew over time. It starts collecting when opened, does not backfill earlier trades, and its completeness depends on the broker feed. |
+| Option Heatmap | Compares option data across strikes and expiries using metrics such as gamma, delta, vega, vanna, charm, theta, rho, open interest, and implied volatility. |
+| Vanna / Charm Exposure | Estimates vanna and charm exposure by underlying and expiry. It offers dealer-sign and normalization choices, plus time-to-expiry weighting. The estimates use a Black–Scholes model with zero interest rates and dividends. |
+| Straddle / Strangle Chart | Charts the combined premium of a selected call-and-put pair over time. Choose the underlying, expiry, strike pair, and displayed price field. |
+
+Live results require a connected broker and the relevant market data. An empty panel can mean the broker has not supplied that data yet or does not support it for the selected instrument.
+
 ## Market dashboard and scanner
 
 The dashboard brings index and sector movement, stock-flow views, and scanner screens together. Scanner results and live panels depend on the connected broker and available market data.

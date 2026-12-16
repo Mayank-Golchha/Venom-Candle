@@ -125,7 +125,14 @@ Write and compile supported custom indicators, then add them to a chart. The scr
 
 **Windows testing pre-release:** [Download VenomCandle v0.1.0](https://github.com/Mayank-Golchha/Venom-Candle/releases/tag/v0.1.0) for the installer, portable ZIP, source archive, and SHA256 checksums. The release is marked as a pre-release because validation on a clean Windows 10/11 machine is still pending. It has been exercised on the developer workstation; please use the included clean-Windows test guide and report issues.
 
-The source code can also be downloaded without development tools: open the repository's **Code** menu and choose **Download ZIP**. That source archive is intended for developers. The release installer and portable ZIP contain the application and its runtime files; the `.exe` by itself is not a complete app.
+### Download and run without programming tools
+
+1. Open the [VenomCandle v0.1.0 release page](https://github.com/Mayank-Golchha/Venom-Candle/releases/tag/v0.1.0).
+2. Download either the [Windows installer](https://github.com/Mayank-Golchha/Venom-Candle/releases/download/v0.1.0/VenomCandle-Setup.exe) or the [portable ZIP](https://github.com/Mayank-Golchha/Venom-Candle/releases/download/v0.1.0/VenomCandle-0.1.0-win-x64-portable.zip). If you are on the release page, expand **Assets** if its file list is collapsed.
+3. For the installer, open `VenomCandle-Setup.exe` and follow the setup steps. Start the app from the Windows Start Menu by searching for **VenomCandle**.
+4. For the portable version, extract the entire ZIP to a folder, then run `VenomTerminal.exe` inside that folder. Keep the other files beside it.
+
+The repository's **Code → Download ZIP** option downloads source files for developers, not the ready-to-run Windows app. The `.exe` by itself is not a complete app. This v0.1.0 is a testing pre-release; report problems using the release test guide and do not share broker passwords, API keys, or tokens.
 
 ### Try the standalone chart demo
 

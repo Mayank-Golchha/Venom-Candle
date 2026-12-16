@@ -1,0 +1,31 @@
+# Local settings, credentials, and market data
+**/credentials.json
+Data/
+backups/
+broker_temp/
+*.depthlog
+
+# Build output and generated tools
+build/
+**/build/
+**/build_*/
+**/build-*/
+**/CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.spv
+
+# Local IDE and diagnostic data
+.vscode/
+*.log
+*.trace
+replay_trace.txt
+imgui.ini

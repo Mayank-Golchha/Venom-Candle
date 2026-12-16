@@ -1,0 +1,1 @@
+Since grow api only give upto 3month data in historical 1/5min data so many ml indicators wont work

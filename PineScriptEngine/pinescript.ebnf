@@ -1,0 +1,245 @@
+(*
+ * Pine Script (v5 / v6) Grammar — Extracted from LuxAlgo/PineTS
+ * Source: https://github.com/LuxAlgo/PineTS
+ * Derived directly from:
+ *   - src/transpiler/pineToJS/tokens.ts
+ *   - src/transpiler/pineToJS/lexer.ts
+ *   - src/transpiler/pineToJS/imports.ts
+ *   - src/transpiler/pineToJS/version.ts
+ *   - src/transpiler/pineToJS/parser.ts
+ *)
+
+(* ========================================================================== *)
+(* 1. PROGRAM & TOP-LEVEL                                                     *)
+(* ========================================================================== *)
+
+Program             ::= { NEWLINE | DEDENT | TopLevelStatement } EOF ;
+
+TopLevelStatement   ::= ImportStatement
+                      | ExportStatement
+                      | Statement ;
+
+ImportStatement     ::= "import" ImportPath [ "as" IDENTIFIER ] ;
+ImportPath          ::= IDENTIFIER_OR_NUMBER "/" IDENTIFIER_OR_NUMBER "/" DIGITS ;
+                      (* Rebuilt from contiguous tokens with no whitespace;
+                         user/library segments may include '-' or '.' *)
+
+ExportStatement     ::= "export" ( FunctionDeclaration
+                                 | MethodDeclaration
+                                 | TypeDefinition
+                                 | EnumDefinition ) ;
+
+(* ========================================================================== *)
+(* 2. STATEMENTS                                                              *)
+(* ========================================================================== *)
+
+Statement           ::= StatementCore { "," StatementCore } ;
+
+StatementCore       ::= EnumDefinition
+                      | TypeDefinition
+                      | VarDeclaration
+                      | MethodDeclaration
+                      | OnceStatement
+                      | FunctionDeclaration
+                      | IfStatement
+                      | ForStatement
+                      | WhileStatement
+                      | BreakContinueStmt
+                      | TupleDestructuring
+                      | TypedVarDeclaration
+                      | AssignmentOrExprStmt ;
+
+BreakContinueStmt   ::= "break" | "continue" ;
+
+OnceStatement       ::= "once" [ Expression ] { NEWLINE } Block ;
+                      (* Pine v6 contextual statement; 'once' is an IDENTIFIER *)
+
+AssignmentOrExprStmt
+                    ::= Expression [ AssignOp Expression ] ;
+
+AssignOp            ::= "=" | ":=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+
+(* ========================================================================== *)
+(* 3. DECLARATIONS & TYPE DEFINITIONS                                         *)
+(* ========================================================================== *)
+
+EnumDefinition      ::= "enum" Name { NEWLINE } INDENT { EnumMember { NEWLINE } } DEDENT ;
+EnumMember          ::= Name [ "=" STRING ] ;
+
+TypeDefinition      ::= "type" Name [ "=>" ] { NEWLINE } INDENT { TypeField { NEWLINE } } DEDENT ;
+TypeField           ::= [ "varip" ]
+                        ( Name "=" Expression
+                        | TypeExpression Name [ "=" Expression ] ) ;
+
+VarDeclaration      ::= ( "var" | "varip" ) [ TypeQualifier ] [ TypeSpec ] Name "=" Expression
+                        { "," VarDeclaration } ;
+
+TypedVarDeclaration ::= [ TypeQualifier ] TypeSpec Name "=" Expression
+                        { "," Name "=" Expression } ;
+
+TypeQualifier       ::= "const" | "simple" | "series" ;
+
+TypeSpec            ::= IDENTIFIER { "." IDENTIFIER }
+                        ( "[]"
+                        | "<" GenericTypeList ">"
+                        | { IDENTIFIER } ) ;
+
+GenericTypeList     ::= IDENTIFIER { "." IDENTIFIER } { "," { NEWLINE } IDENTIFIER { "." IDENTIFIER } } ;
+
+TypeExpression      ::= IDENTIFIER { "." IDENTIFIER }
+                        [ "<" TypeExpression { "," { NEWLINE } TypeExpression } ">"
+                        | "[]" ] ;
+
+FunctionDeclaration ::= [ ReturnType ] Name "(" [ ParamList ] ")" "=>" FunctionBody ;
+
+MethodDeclaration   ::= "method" [ ReturnType ] Name "(" [ ParamList ] ")" "=>" FunctionBody ;
+
+ReturnType          ::= IDENTIFIER ;
+
+ParamList           ::= Param { "," Param } [ "," ] ;
+Param               ::= [ ParamType ] Name [ "=" Expression ] ;
+ParamType           ::= { IDENTIFIER } ( TypeExpression | IDENTIFIER ) ;
+                      (* Supports qualifiers like 'series float', dotted types
+                         like 'chart.point', generics like 'array<float>',
+                         and array shorthand like 'int[]' *)
+
+FunctionBody        ::= StatementOrSequence
+                      | INDENT { StatementOrSequence } DEDENT ;
+
+StatementOrSequence ::= IfStatement
+                      | ForStatement
+                      | WhileStatement
+                      | OnceStatement
+                      | BreakContinueStmt
+                      | VarDeclaration { "," StatementOrSequence }
+                      | TupleDestructuring { "," StatementOrSequence }
+                      | TypedVarDeclaration { "," StatementOrSequence }
+                      | SequenceItem { "," SequenceItem } ;
+
+SequenceItem        ::= AssignmentOrExprStmt ;
+
+TupleDestructuring  ::= "[" IdentList "]" "=" Expression ;
+IdentList           ::= IDENTIFIER { "," IDENTIFIER } [ "," ] ;
+
+(* ========================================================================== *)
+(* 4. CONTROL FLOW STATEMENTS & BLOCKS                                        *)
+(* ========================================================================== *)
+
+IfStatement         ::= "if" Expression { NEWLINE } Block
+                        [ { NEWLINE } "else" ( IfStatement | Block ) ] ;
+
+ForStatement        ::= "for"
+                        ( ( "[" IdentList "]" | Name ) "in" Expression
+                        | Name "=" Expression "to" Expression [ "by" Expression ] )
+                        { NEWLINE } Block ;
+
+WhileStatement      ::= "while" Expression { NEWLINE } Block ;
+
+Block               ::= INDENT { Statement } DEDENT
+                      | Statement ;
+
+(* ========================================================================== *)
+(* 5. EXPRESSIONS (LOWEST TO HIGHEST PRECEDENCE)                              *)
+(* ========================================================================== *)
+
+Expression          ::= Ternary ;
+
+Ternary             ::= LogicalOr [ "?" Expression ":" Expression ] ;
+
+LogicalOr           ::= LogicalAnd { ( "or" | "||" ) LogicalAnd } ;
+
+LogicalAnd          ::= Equality { ( "and" | "&&" ) Equality } ;
+
+Equality            ::= Comparison { ( "==" | "!=" ) Comparison } ;
+
+Comparison          ::= Additive { ( "<" | ">" | "<=" | ">=" ) Additive } ;
+
+Additive            ::= Multiplicative { ( "+" | "-" ) Multiplicative } ;
+
+Multiplicative      ::= Unary { ( "*" | "/" | "%" ) Unary } ;
+
+Unary               ::= ( "+" | "-" | "!" | "not" ) Unary
+                      | Postfix ;
+
+Postfix             ::= Primary { GenericCall
+                                | CallArgs
+                                | "." ( IDENTIFIER | KEYWORD )
+                                | "[" Expression "]" } ;
+                      (* '(' or '[' starting a new logical line ends Postfix
+                         instead of continuing it *)
+
+GenericCall         ::= "<" GenericArgTokens ">" [ CallArgs ] ;
+GenericArgTokens    ::= ( IDENTIFIER | "," | "." | GenericCall )+ ;
+
+CallArgs            ::= "(" [ Arg { "," Arg } [ "," ] ] ")" ;
+Arg                 ::= [ ( IDENTIFIER | KEYWORD ) "=" ] Expression ;
+
+Primary             ::= NUMBER
+                      | STRING
+                      | BOOLEAN
+                      | IDENTIFIER
+                      | ArrayLiteral
+                      | "(" Expression ")"
+                      | IfExpression
+                      | SwitchExpression
+                      | ForExpression
+                      | WhileExpression ;
+
+ArrayLiteral        ::= "[" [ Expression { "," Expression } [ "," ] ] "]" ;
+
+IfExpression        ::= "if" Expression { NEWLINE } INDENT { Statement } DEDENT
+                        [ "else" ( IfExpression | INDENT { Statement } DEDENT ) ] ;
+
+SwitchExpression    ::= "switch" [ Expression ] { NEWLINE } INDENT { SwitchCase } DEDENT ;
+SwitchCase          ::= [ Expression ] "=>" ( INDENT { Statement } DEDENT | Statement ) ;
+
+ForExpression       ::= ForStatement ;
+WhileExpression     ::= WhileStatement ;
+
+Name                ::= IDENTIFIER ;
+                      (* Rejects ReservedWords: catch, class, do, ellipse, is,
+                         polygon, range, return, struct, text, throw, try *)
+
+(* ========================================================================== *)
+(* 6. LEXICAL RULES                                                           *)
+(* ========================================================================== *)
+
+(* Keywords:
+ *   if | else | for | while | switch | break | continue | var | varip |
+ *   type | and | or | not | to | by | in | as | import | export | method | enum
+ *
+ * Contextual Keywords (KEYWORD only at logical line start or after 'export'
+ * when followed by a name; otherwise downgraded to IDENTIFIER):
+ *   type | method | enum
+ *
+ * Booleans:
+ *   BOOLEAN    ::= "true" | "false"
+ *
+ * Identifiers:
+ *   IDENTIFIER ::= [a-zA-Z_][a-zA-Z0-9_]*
+ *
+ * Numbers:
+ *   NUMBER     ::= [0-9]+ ( "." [0-9]* )? ( [eE] [+-]? [0-9]+ )?
+ *                | "." [0-9]+ ( [eE] [+-]? [0-9]+ )?
+ *
+ * Strings & Colors (both emit STRING tokens):
+ *   STRING     ::= '"' ( '\\' . | [^"\\] )* '"'
+ *                | "'" ( '\\' . | [^'\\] )* "'"
+ *                | '"""' ( '\\' . | [^\\] )*? '"""'
+ *                | "'''" ( '\\' . | [^\\] )*? "'''"
+ *                | "#" [0-9a-fA-F]{6} ( [0-9a-fA-F]{2} )?
+ *
+ * Comments & Directives:
+ *   COMMENT    ::= "//" [^\n]*
+ *   Version    ::= ^[ \t]* "//" [ \t]* "@version" [ \t]* "=" [ \t]* [0-9]+ [ \t]* $
+ *   AlertMsg   ::= ^[ \t]* "//" [ \t]* "@strategy_alert_message" ( [ \t]+ .* )? [ \t]* $
+ *
+ * Indentation & Line Wrapping:
+ *   - 1 tab = 4 columns.
+ *   - Indentation multiple of 4: block level; +1 level emits INDENT,
+ *     shallower emits DEDENT(s), > +1 level is an error.
+ *   - Non-multiple of 4, or line following a trailing binary/assignment/ternary
+ *     operator, ',', ':', 'and', or 'or': line wrapping (spliced onto previous
+ *     logical line; separating NEWLINE/COMMENT dropped).
+ *   - NEWLINE and COMMENT are suppressed inside '()', '[]', and '{}'.
+ *)

@@ -1,0 +1,9 @@
+//@version=6
+indicator("Order Flow Delta", overlay = false)
+
+deltaAverage = ta.sma(delta, 20)
+buyPressure = buy_volume > sell_volume
+
+plot(delta, "Footprint Delta", style = plot.style_histogram,
+     color = buyPressure ? color.green : color.red)
+plot(deltaAverage, "20 bar Delta Average", color = color.blue)

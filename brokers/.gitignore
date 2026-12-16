@@ -1,0 +1,5 @@
+# Real broker credential files are local configuration and must not be committed.
+*/credentials.json
+!template/credentials.json
+# Safe, empty templates are shareable.
+!*/credentials.example.json

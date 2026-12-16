@@ -1,0 +1,207 @@
+# Project: VenomCandle — High-Performance C++ Charting Engine
+
+Build the initial foundation of VenomCandle, a highly efficient, GPU-accelerated charting application written in C++20.
+
+## 1. Technology Stack
+
+Use:
+- C++20
+- Vulkan for GPU rendering
+- SDL3 for window creation and input handling
+- Dear ImGui for UI
+- FreeType for font rendering where required
+- CMake for the build system
+- GLSL shaders compiled using shaderc/glslc
+
+Use the libraries already installed in the MSYS2 UCRT64 environment. Do not introduce unnecessary dependencies.
+
+## 2. Folder Structure
+
+Create the following project structure:
+
+```text
+VenomCandle/
+├── CMakeLists.txt
+├── config/
+├── src/
+│   ├── main.cpp
+│   ├── core/
+│   ├── platform/
+│   ├── graphics/
+│   ├── data/
+│   ├── charts/
+│   ├── renderers/
+│   │   ├── candles/
+│   │   ├── footprint/
+│   │   ├── cluster/
+│   │   ├── volume/
+│   │   ├── renko/
+│   ├── ui/
+│   └── utils/
+├── shaders/
+│   └── candles/
+├── external/
+│   └── imgui/
+└── tests/
+```
+
+Do not create unnecessary empty files or dozens of unnecessary classes. Create files where they are actually required. Keep the architecture clean and extensible.
+
+## 3. Current Implementation Scope
+
+For now, implement ONLY a normal candlestick chart. with properly handle zoom,scolling like tradingview and price and time axis
+
+However, design the architecture so these can be added later without rewriting the existing system.
+
+## 4. Data Input Interface
+
+The chart must expose a clean C++ interface for receiving market data.
+
+For example:
+
+```cpp
+chart.submitTick(tick);
+chart.submitTicks(ticks);
+```
+
+The interface should accept market data independently of its source. It must not depend on a specific broker or API.
+
+Create a reusable market tick structure containing the necessary fields, such as:
+- Timestamp
+- Price
+- Quantity
+- Other fields only when genuinely needed
+
+Support both individual tick updates and batch updates.
+
+The data input interface must be separate from rendering. Receiving a tick must not directly trigger expensive GPU operations for every individual tick.
+
+## 5. Data Processing
+
+Create a dedicated processing pipeline.
+
+Responsibilities should be separated:
+
+- MarketDataProcessor: handles incoming market data.
+- CandleBuilder: converts ticks into OHLC candles.
+- Chart: manages chart state and exposes the public data interface.
+- ChartManager: manages chart instances.
+- CandlestickRenderer: renders prepared candle data.
+
+Support configurable candle timeframes. Do not hardcode a single timeframe.
+
+Handle candle updates correctly:
+- Update the current candle when new ticks arrive within its timeframe.
+- Create a new candle when its timeframe changes.
+- Maintain correct open, high, low and close values.
+- Handle timestamps correctly.
+- Allow historical candle data to be loaded in the future.
+
+Keep data processing efficient and avoid unnecessary memory allocations and copies.
+
+## 6. GPU Rendering
+
+Use Vulkan for the actual chart rendering.
+
+The GPU should perform the majority of rendering work. Do not draw individual candles using CPU-side drawing calls.
+
+Requirements:
+- Use GPU vertex/index buffers and efficient draw calls.
+- Use instanced rendering where appropriate.
+- Minimize CPU-to-GPU data transfers.
+- Update only the data that has changed when practical.
+- Avoid recreating GPU resources unnecessarily.
+- Use efficient memory management.
+- Keep rendering and market data processing independent.
+- Make the renderer capable of handling very large historical datasets.
+
+Use a suitable Level of Detail (LOD) strategy. Do not attempt to render millions of candles individually when the current zoom level cannot distinguish them. Aggregate or reduce visible data appropriately.
+
+The CPU should handle market data processing and preparation; the GPU should handle rendering and visual calculations wherever appropriate.
+
+## 7. Architecture and Code Quality
+
+Use classes wherever they provide clear separation of responsibilities and prevent repeated code.
+
+Requirements:
+- Avoid duplicated logic.
+- Use reusable components.
+- Apply OOP appropriately, not excessively.
+- Use interfaces or abstractions where future extensions genuinely need them.
+- Keep classes focused on a single responsibility.
+- Use RAII for resource management.
+- Handle Vulkan resource cleanup correctly.
+- Avoid global mutable state.
+- Avoid unnecessary singleton patterns.
+- Use appropriate const references, move semantics and memory ownership.
+- Keep headers and implementation files organized.
+
+Do not create abstractions that add complexity without providing a real benefit.
+
+## 8. No Hardcoding
+
+Nothing that should be configurable should be hardcoded.
+
+Examples:
+- Candle timeframe
+- Chart dimensions
+- Candle colors
+- Background color
+- Grid settings
+- Initial zoom
+- Initial price range
+- Data limits
+- Rendering settings
+
+Use configuration structures and configuration files where appropriate.
+
+Provide sensible defaults, but make the values configurable. Avoid magic numbers throughout the code.
+
+Do not hardcode a particular stock, symbol, broker, exchange or market data source.
+
+## 9. Chart Functionality
+
+The initial candlestick chart should support:
+- Normal bullish and bearish candles
+- Correct OHLC representation
+- Price and time axes
+- Background and grid
+- Horizontal and vertical scrolling
+- Zooming
+- Automatic price scaling
+- Configurable candle width and spacing
+- Resizing the application window
+
+Keep coordinate conversion logic separate from rendering.
+
+## 10. Build and Testing
+
+Create a working CMake project.
+
+Requirements:
+- Build using the installed MSYS2 UCRT64 toolchain.
+- Provide a clear build command.
+- Ensure dependencies are linked correctly.
+- Keep the project easy to build and extend.
+- Add basic tests for candle construction and timeframe handling.
+- Do not leave placeholder implementations for core functionality.
+
+## 11. Implementation Instructions
+
+First inspect the existing project directory and installed dependencies. Do not overwrite existing useful files without checking them.
+
+Then:
+1. Create the folder structure.
+2. Implement the core application and Vulkan initialization.
+3. Implement the market data input interface.
+4. Implement tick processing and candle construction.
+5. Implement the normal candlestick renderer.
+6. Connect the data pipeline to the renderer.
+7. Implement basic chart interaction and axes.
+8. Configure and verify the complete build.
+
+Do not try to implement every future feature now.
+
+The final result must be a working application where market ticks can be submitted through the public C++ interface and displayed as normal candlesticks.
+
+Prioritize performance, clean architecture, maintainability and future extensibility.

@@ -1,0 +1,18 @@
+1.) There should be a folder in indicator for tools,which uses more than ohcl data to make tools like orderflow tools folder
+
+2.) When i maximize screen,the app hangs for 1-2 sec,maybe I left resize behavior unchanged. The strongest candidate is swapchain recreation: on a size change, the app calls vkDeviceWaitIdle() and recreates the swapchain synchronously in [Application.cpp (line 259)](/E:/VenomCandleChartingLib/src/core/Application.cpp:259). Waiting for the GPU to finish before rebuilding those resources can cause a brief pause. If maximizing generates several successive size changes, that path may run more than once.
+
+
+3.) I dont know whether this supports non gpu also
+
+4.) The indicator buttons in fx of menu bar doesnt behave normall even though they work
+
+
+5.) Write code of footprint in different file
+
+6.) When i hold left click and with other finger go up it should go down but currently going up reverse
+
+7.) Need to call reset chart view,when multi chart layout open
+
+
+8.) the futures expiry is wrong,its hardcoded

@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "scanner": {
+    "threads": 0,
+    "chunk_size": 256,
+    "max_execution_ms": 0,
+    "max_results": 0,
+    "primary_timeframe": "1d",
+    "include_values": true,
+    "parallel": true,
+    "warmup_bars": 0,
+    "default_universe": "NIFTY50"
+  },
+  "constants": {
+    "RSI_OVERSOLD": 30,
+    "RSI_OVERBOUGHT": 70,
+    "ATR_MULTIPLIER": 1.5,
+    "MIN_PRICE": 20,
+    "MIN_TURNOVER": 10000000
+  },
+  "universes": {
+    "NIFTY50": {
+      "symbols": []
+    },
+    "NIFTY100": {
+      "symbols": []
+    },
+    "NIFTY200": {
+      "symbols": []
+    },
+    "NIFTY500": {
+      "symbols": []
+    },
+    "BANKNIFTY": {
+      "symbols": []
+    },
+    "NIFTYIT": {
+      "symbols": []
+    },
+    "NIFTYAUTO": {
+      "symbols": []
+    },
+    "NIFTYFMCG": {
+      "symbols": []
+    },
+    "NIFTYPHARMA": {
+      "symbols": []
+    },
+    "NIFTYMETAL": {
+      "symbols": []
+    },
+    "NIFTYENERGY": {
+      "symbols": []
+    },
+    "NIFTYPSUBANK": {
+      "symbols": []
+    },
+    "NIFTYMIDCAP150": {
+      "symbols": []
+    },
+    "NIFTYSMALLCAP250": {
+      "symbols": []
+    },
+    "SENSEX": {
+      "symbols": []
+    },
+    "BSE500": {
+      "symbols": []
+    }
+  }
+}

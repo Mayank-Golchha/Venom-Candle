@@ -73,15 +73,15 @@ The dashboard brings index and sector movement, stock-flow views, and scanner sc
 
 ## Broker support and integration status
 
-The broker login screen currently lists Angel One, Fyers, Zerodha, Dhan, and Groww. Integration status differs by provider:
+The broker login screen currently lists Angel One, Fyers, Zerodha, Dhan, and Groww. Angel One and Fyers have been tested. The remaining broker integrations are still in testing:
 
 | Broker | Status |
 | --- | --- |
-| Angel One | Integration testing completed. |
-| Fyers | Integration testing completed. |
-| Zerodha | Development and testing are in progress. |
-| Dhan | Development and testing are in progress. |
-| Groww | Development and testing are in progress. |
+| Angel One | Tested. |
+| Fyers | Tested. |
+| Zerodha | Testing in progress. |
+| Dhan | Testing in progress. |
+| Groww | Testing in progress. |
 
 The app's broker list does not imply that every adapter is production-ready. Data access and available features depend on each broker's API and account permissions.
 
@@ -106,9 +106,9 @@ Write and compile supported custom indicators, then add them to a chart. The scr
 
 ### For Windows users
 
-The easiest option for non-programmers is a **prebuilt Windows ZIP** attached to a GitHub Release. Extract the complete ZIP and run `VenomTerminal.exe` or the standalone demo included in that release.
+The source code can be downloaded without development tools: open the repository's **Code** menu and choose **Download ZIP**. This downloads the project source, which is intended for developers and is not a ready-to-run Windows application.
 
-This source checkout does not yet include a self-contained installer or release ZIP. The executable depends on its runtime DLLs and the adjacent configuration, font, shader, and other asset files, so sharing the `.exe` by itself will not make a portable app. Package those files together in a release archive.
+A ready-to-install Windows build is not currently published. A standalone installer and portable ZIP will be linked here when a release has completed clean-machine testing. The executable depends on its runtime DLLs and adjacent configuration, font, shader, and asset files, so the `.exe` by itself is not a complete app.
 
 ### Try the standalone chart demo
 
@@ -165,7 +165,7 @@ Keep the UCRT64 terminal open while running the application so the required runt
 
 ## License
 
-This checkout does not currently include a project-level license file. Check with the project owner before reusing or redistributing the source code.
+This project is released under the [MIT License](LICENSE).
 
 ---
 

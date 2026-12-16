@@ -1,8 +1,10 @@
 #include "brokers/common/RestClient.h"
+#include "brokers/common/DefaultCaBundle.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -180,8 +182,13 @@ RestClient::Response RestClient::execute(const Request& request,
     if (!options.verifyPeer) {
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-    } else if (!options.caPath.empty()) {
-        curl_easy_setopt(curl, CURLOPT_CAINFO, options.caPath.c_str());
+    } else {
+        const std::filesystem::path caPath = options.caPath.empty()
+            ? bundledCaBundlePath() : caBundlePathFromUtf8(options.caPath);
+        if (!caPath.empty()) {
+            const std::string caPathUtf8 = caBundlePathString(caPath);
+            curl_easy_setopt(curl, CURLOPT_CAINFO, caPathUtf8.c_str());
+        }
     }
 
     switch (request.method) {

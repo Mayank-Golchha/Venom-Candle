@@ -1,4 +1,5 @@
 #include "brokers/common/WebSocketClient.h"
+#include "brokers/common/DefaultCaBundle.h"
 
 #include <algorithm>
 #include <chrono>
@@ -498,8 +499,12 @@ void WebSocketClient::run() {
             auto tlsSession = std::make_shared<TlsSession>(this);
             tlsSession->ctx.set_verify_mode(m_options.tlsVerifyPeer ? ssl::verify_peer : ssl::verify_none);
             beast::error_code ec;
-            if (!m_options.tlsCaPath.empty()) tlsSession->ctx.load_verify_file(m_options.tlsCaPath, ec);
-            else tlsSession->ctx.set_default_verify_paths(ec);
+            const std::filesystem::path caPath = m_options.tlsCaPath.empty()
+                ? bundledCaBundlePath() : caBundlePathFromUtf8(m_options.tlsCaPath);
+            if (!caPath.empty())
+                tlsSession->ctx.load_verify_file(caBundlePathString(caPath), ec);
+            else
+                tlsSession->ctx.set_default_verify_paths(ec);
             tlsSession->ws = std::make_unique<websocket::stream<beast::ssl_stream<beast::tcp_stream>>>(
                 tlsSession->io, tlsSession->ctx);
             session = std::move(tlsSession);

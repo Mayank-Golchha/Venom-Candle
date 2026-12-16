@@ -196,8 +196,8 @@ bool runLoginScreen(const std::filesystem::path& brokersRoot, LoginResult& resul
         SDL_Quit();
         return false;
     }
-    vc::setSdlWindowIcon(window, brokersRoot.parent_path() / "VenomCandleChartingLib" /
-        "assets" / "appImages" / "venom-candle-64.png");
+    vc::setSdlWindowIcon(window, brokersRoot.parent_path() / "assets" /
+        "appImages" / "venom-candle-64.png");
     const bool rendererVsync = SDL_SetRenderVSync(renderer, 1);
     if (!rendererVsync)
         std::cerr << "[startup] Login renderer VSync unavailable; limiting redraw rate.\n" << std::flush;

@@ -1,8 +1,10 @@
+param([string]$Version = '0.1.1')
+
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $buildBin = Join-Path $projectRoot 'build/release-win64/bin'
-$releaseRoot = Join-Path $projectRoot 'release/v0.1.0'
+$releaseRoot = Join-Path $projectRoot "release/v$Version"
 $payload = Join-Path $releaseRoot 'payload'
 $ucrtBin = 'C:/msys64/ucrt64/bin'
 $objdump = Join-Path $ucrtBin 'objdump.exe'
@@ -18,6 +20,23 @@ foreach ($name in @('VenomTerminal.exe', 'VenomCandle.exe', 'VenomCandleServer.e
 foreach ($name in @('assets', 'brokers', 'config', 'fonts', 'shaders')) {
     Copy-Item -LiteralPath (Join-Path $buildBin $name) -Destination $payload -Recurse
 }
+
+# OpenSSL-based libcurl and WebSocket clients need an explicit trust bundle on
+# Windows. Ship the MSYS2 UCRT64 Mozilla CA bundle beside the app executables.
+$caBundle = Join-Path (Split-Path -Parent $ucrtBin) 'etc/ssl/certs/ca-bundle.crt'
+if (-not (Test-Path -LiteralPath $caBundle)) { throw "Public CA bundle not found: $caBundle" }
+Copy-Item -LiteralPath $caBundle -Destination (Join-Path $payload 'cacert.pem')
+@'
+CA certificate bundle notice
+
+The cacert.pem file is from the MSYS2 ca-certificates package and contains
+public root certificates maintained by Mozilla and other certificate
+authorities. MSYS2 lists the package license as MPL-2.0 AND GPL-2.0-or-later.
+
+MSYS2 package: https://packages.msys2.org/package/ca-certificates
+MPL-2.0: https://www.mozilla.org/MPL/2.0/
+GPL-2.0: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+'@ | Set-Content -Encoding ascii (Join-Path $payload 'cacert-notice.txt')
 
 # Resolve the MinGW runtime DLL closure. Windows API DLLs remain supplied by Windows.
 $windowsDlls = @{}
@@ -61,7 +80,7 @@ $unexpected = Get-ChildItem -LiteralPath $payload -File -Recurse | Where-Object 
 }
 if ($unexpected) { throw "Source, saved market data, or credentials found in payload: $($unexpected.FullName -join ', ')" }
 
-$portableZip = Join-Path $releaseRoot 'VenomCandle-0.1.0-win-x64-portable.zip'
+$portableZip = Join-Path $releaseRoot "VenomCandle-$Version-win-x64-portable.zip"
 Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $portableZip -CompressionLevel Optimal
 
 $compilerCommand = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
@@ -75,7 +94,7 @@ if (-not $compilerPath) {
     if (Test-Path $known) { $compilerPath = $known }
 }
 if (-not $compilerPath) { throw 'Inno Setup 6 compiler is required to create VenomCandle-Setup.exe.' }
-& $compilerPath (Join-Path $PSScriptRoot 'VenomCandle.iss')
+& $compilerPath "/DAppVersion=$Version" (Join-Path $PSScriptRoot 'VenomCandle.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
 $installer = Join-Path $releaseRoot 'VenomCandle-Setup.exe'

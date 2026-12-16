@@ -1,8 +1,10 @@
+param([string]$Version = '0.1.1')
+
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$stage = Join-Path $projectRoot 'release/source-repo'
-$archive = Join-Path $projectRoot 'release/v0.1.0/VenomCandle-0.1.0-source.zip'
+$stage = Join-Path $projectRoot "release/source-v$Version"
+$archive = Join-Path $projectRoot "release/v$Version/VenomCandle-$Version-source.zip"
 $roots = @('assets','brokers','dashboard','docs','liquidity_heatmap','PineScriptEngine','Scanner','terminal','third_party','VenomCandleChartingLib')
 $excludedSegments = @('.git','backups','build','CMakeFiles','__pycache__')
 $excludedExtensions = @('.exe','.dll','.obj','.o','.a','.lib','.pdb','.ilk','.log','.trace','.zip','.depthlog')
@@ -60,4 +62,4 @@ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $archive -Compres
 
 Get-FileHash -Algorithm SHA256 $archive |
     ForEach-Object { '{0} *{1}' -f $_.Hash.ToLowerInvariant(), [IO.Path]::GetFileName($_.Path) } |
-    Set-Content -Encoding ascii (Join-Path (Split-Path $archive -Parent) 'VenomCandle-0.1.0-source.sha256')
+    Set-Content -Encoding ascii (Join-Path (Split-Path $archive -Parent) "VenomCandle-$Version-source.sha256")

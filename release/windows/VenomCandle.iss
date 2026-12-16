@@ -1,7 +1,9 @@
 #define AppName "VenomCandle"
-#define AppVersion "0.1.0"
-#define PayloadDir "..\v0.1.0\payload"
-#define OutputDir "..\v0.1.0"
+#ifndef AppVersion
+  #define AppVersion "0.1.1"
+#endif
+#define PayloadDir "..\v" + AppVersion + "\payload"
+#define OutputDir "..\v" + AppVersion
 
 [Setup]
 AppId={{A05E42E7-2540-4D0A-8E36-594B4FEAC190}

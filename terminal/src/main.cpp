@@ -62,15 +62,30 @@ void showStartupError(std::string_view title, const std::string& message)
     if (!videoWasInitialized) SDL_Quit();
 }
 
-int runReplayFileMode(const std::filesystem::path& assetRoot, const std::string& file)
+int runReplayFileMode(const std::filesystem::path& assetRoot, const std::string& file,
+                      bool& fileAccepted)
 {
+    fileAccepted = false;
     vc::terminal::ReplayCsvAdapter adapter;
     std::string error;
-    if (!adapter.open(std::filesystem::u8path(file), error) || !adapter.connectWithCredentials({}, error)) {
+    std::filesystem::path csvPath;
+    try {
+        const auto* utf8Begin = reinterpret_cast<const char8_t*>(file.data());
+        csvPath = std::filesystem::path(std::u8string(utf8Begin, utf8Begin + file.size()));
+    } catch (const std::exception& exception) {
+        error = std::string("Could not read the selected file path: ") + exception.what();
         logStartupFailure("opening replay file", error);
         showStartupError("Replay Mode", error);
         return 1;
     }
+    if (!adapter.open(csvPath, error) || !adapter.connectWithCredentials({}, error)) {
+        logStartupFailure("opening replay file", error);
+        showStartupError("Replay file not supported",
+            "Choose a Venom Candle tick CSV with columns: time, ltp, top_bid, top_ask, "
+            "ask_vol, bid_vol, trade_qty, recv_ts.\n\nDetails: " + error);
+        return 1;
+    }
+    fileAccepted = true;
     vc::brokers::BrokerManager manager;
     if (!manager.add(adapter)) return 1;
     auto* connection = manager.connection("replay");
@@ -123,16 +138,23 @@ int main()
     }
     const std::filesystem::path brokersRoot = assetRoot / "brokers";
     vc::terminal::LoginResult login;
-    startupStage = "broker login";
-    std::cerr << "[startup] Waiting for broker login\n" << std::flush;
-    if (!vc::terminal::runLoginScreen(brokersRoot, login)) return 0;
-    if (login.brokerId == "replay") {
+    for (;;) {
+        login = {};
+        startupStage = "broker login";
+        std::cerr << "[startup] Waiting for broker login\n" << std::flush;
+        if (!vc::terminal::runLoginScreen(brokersRoot, login)) return 0;
+        if (login.brokerId != "replay") break;
+
         const auto path = login.values.find("file_path");
         if (path == login.values.end() || path->second.empty()) {
             showStartupError("Replay Mode", "Choose a CSV tick data file to continue.");
-            return 1;
+            continue;
         }
-        return runReplayFileMode(assetRoot, path->second);
+        bool fileAccepted = false;
+        const int replayExitCode = runReplayFileMode(assetRoot, path->second, fileAccepted);
+        if (fileAccepted) return replayExitCode;
+        // Invalid/unsupported files return the user to the picker instead of
+        // terminating the application after the error message.
     }
 
     const auto brokerEntries = vc::terminal::scanBrokers(brokersRoot);

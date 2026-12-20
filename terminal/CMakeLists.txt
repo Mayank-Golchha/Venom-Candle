@@ -124,7 +124,10 @@ target_link_libraries(venomterminal_chart PUBLIC
     imgui
     PNG::PNG)
 if(VENOMTERMINAL_ENABLE_ENGINE_HOST_BRIDGE)
-    target_compile_definitions(venomterminal_chart PRIVATE VC_ENABLE_ENGINE_HOST_BRIDGE=1)
+    # Application's public header conditionally adds members when this bridge
+    # is enabled. Consumers (including VenomTerminal's main.cpp) must compile
+    # with the same definition or Application's class layout will disagree.
+    target_compile_definitions(venomterminal_chart PUBLIC VC_ENABLE_ENGINE_HOST_BRIDGE=1)
     target_link_libraries(venomterminal_chart PUBLIC Boost::json)
 endif()
 

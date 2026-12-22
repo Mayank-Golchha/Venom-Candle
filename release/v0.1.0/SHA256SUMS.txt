@@ -1,0 +1,3 @@
+f95152592f596131e70ac0ab0177cc861bfc4b5dca9e8516bca9fbadf8fcada8 *VenomCandle-Setup.exe
+4e6105bc16ca15aa38d9dd2fc0916a5ee2b804198b4c1ac838c0372b26f8af24 *VenomCandle-0.1.0-win-x64-portable.zip
+6695c94cb5009ea59b7dab11efe5c47f2fa5eb1ed6783749f85ae793da192d5e *VenomCandle-0.1.0-source.zip

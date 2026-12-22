@@ -1269,6 +1269,8 @@ bool Application::runFrame(double deltaSeconds)
             globalUiLayout, m_activeChart->instruments(), m_activeChart->indicatorRegistry(),
             m_activeChart->activeInstrument(), m_activeChart->config().timeframe,
             m_config.style.footprintEnabled,
+            m_config.style.clusterEnabled,
+            m_showTradingBuddy,
             showDOMHere, m_newDOMWindows,
             showTimeAndSalesHere, m_newTimeAndSalesWindows,
             true, showOptionsChainHere,
@@ -1279,6 +1281,45 @@ bool Application::runFrame(double deltaSeconds)
             showOptionsFlowHere, m_newOptionsFlowWindows,
             m_frameRenderer->logoTexture(), m_activeChart->marketLoading(), m_activeChart->marketError(),
             true, true, m_window ? m_window->handle() : nullptr);
+        if (headerAction.toggleTradingBuddy) m_showTradingBuddy = !m_showTradingBuddy;
+        if (m_showTradingBuddy) {
+            const float buddyWidth = std::min(370.0f, static_cast<float>(width));
+            const float buddyTop = static_cast<float>(globalUiLayout.header.bottom());
+            const float buddyHeight = std::max(180.0f, static_cast<float>(height) - buddyTop);
+            const float buddyX = std::max(0.0f, static_cast<float>(width) - buddyWidth);
+            m_tradingBuddy.draw(buddyX, buddyTop, buddyWidth,
+                                buddyHeight, m_showTradingBuddy);
+            if (auto generated = m_tradingBuddy.takeGeneratedIndicator(); generated && generated->program) {
+                const std::string& name = generated->name;
+                auto& overlays = m_activeChart->overlays();
+                for (std::size_t i = overlays.size(); i-- > 0;) {
+                    const auto* existing = dynamic_cast<const PineScriptOverlayIndicator*>(overlays[i].get());
+                    if (existing && existing->name() == name) m_activeChart->removeOverlay(i);
+                }
+                auto& panes = m_activeChart->panes();
+                for (std::size_t paneIndex = panes.size(); paneIndex-- > 0;) {
+                    while (paneIndex < panes.size()) {
+                        const auto indicators = panes[paneIndex].indicators();
+                        bool removed = false;
+                        for (std::size_t indicatorIndex = indicators.size(); indicatorIndex-- > 0;) {
+                            const auto* existing = dynamic_cast<const PineScriptPaneIndicator*>(indicators[indicatorIndex].get());
+                            if (!existing || existing->name() != name) continue;
+                            m_activeChart->removePaneIndicator(paneIndex, indicatorIndex);
+                            removed = true;
+                            break;
+                        }
+                        if (!removed) break;
+                    }
+                }
+                if (pineProgramUsesOverlay(*generated->program))
+                    m_activeChart->addOverlay<PineScriptOverlayIndicator>(generated->program, name);
+                else
+                    findOrCreatePane(*m_activeChart, name).addIndicator<PineScriptPaneIndicator>(generated->program, name);
+                m_activeChart->updateIndicators();
+                m_activeChart->commitIndicators();
+                m_tradingBuddy.indicatorAdded(std::move(*generated));
+            }
+        }
         if (headerAction.openPineEditor) {
             if (m_pineScriptName[0] == '\0')
                 std::snprintf(m_pineScriptName.data(), m_pineScriptName.size(), "%s", "Order Flow Delta");
@@ -1461,6 +1502,9 @@ bool Application::runFrame(double deltaSeconds)
         }
         if (headerAction.footprintEnabled) {
             m_config.style.footprintEnabled = *headerAction.footprintEnabled;
+        }
+        if (headerAction.clusterEnabled) m_config.style.clusterEnabled = *headerAction.clusterEnabled;
+        if (headerAction.footprintEnabled || headerAction.clusterEnabled) {
             m_activeChart->setFootprintSettings(m_config.style.footprintMaxLevels,
                 m_config.style.footprintMinLevelTicks, m_config.style.footprintMaxLevelTicks);
             for (auto& [chart, renderer] : m_chartRenderers) { (void)chart; renderer->updateStyle(m_config.style); }

@@ -27,7 +27,7 @@ void on_close(fyers_data_ws_t* ws, const char* reason) {
 int main() {
     fyers_init();
     
-    const char* access_token = "YOUR_ACCESS_TOKEN";
+    const char* access_token = "ABCDEFGHIJKL-101:eyJ...";
     
     fyers_data_ws_t* ws = fyers_data_ws_create(
         access_token,

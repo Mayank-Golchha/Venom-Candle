@@ -152,6 +152,7 @@ public:
         return {"", "Reliance Industries", "RELIANCE-EQ", "NSE", false, false};
     }
     std::vector<vc::Instrument> chartInstruments() override;
+    std::vector<vc::Instrument> searchInstruments() override { (void)chartInstruments(); return instruments(); }
 
     // ---- MarketDataSource -------------------------------------------------
     // Returns promptly; callback invoked exactly once on a background thread.

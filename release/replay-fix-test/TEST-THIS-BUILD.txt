@@ -1,0 +1,5 @@
+Replay Mode fix candidate
+
+Extract the complete ZIP and run VenomTerminal.exe. Select Replay Mode, click Connect, and choose a file that is not a Venom Candle tick CSV. The app should show the required columns and return to the login screen instead of closing. Then you can choose another file.
+
+A supported CSV must have these columns: time,ltp,top_bid,top_ask,ask_vol,bid_vol,trade_qty,recv_ts. `recv_ts` is Unix time in seconds. Do not share broker credentials or private market files; if a supported CSV still closes the app, send only its first header line and any error text.

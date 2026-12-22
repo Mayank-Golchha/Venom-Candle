@@ -84,6 +84,7 @@ public:
     // Adapters should return provider symbols and stable IDs from their
     // instrument master, rather than requiring the chart to guess tokens.
     virtual std::vector<Instrument> chartInstruments() { return {}; }
+    virtual std::vector<Instrument> searchInstruments() { return chartInstruments(); }
 
     // Maximum number of distinct instruments that may be live at once on the
     // broker connection. Hosts should budget optional feeds (such as option

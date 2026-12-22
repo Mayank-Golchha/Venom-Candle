@@ -1,0 +1,10 @@
+VenomCandle v0.1.1 Windows testing build
+
+This portable build contains a fix for the missing Venom window icon and ships a public CA bundle for TLS verification. It is for testing; please verify it on your Windows PC before this fix is marked confirmed.
+
+1. Extract the complete ZIP to a folder.
+2. Run VenomTerminal.exe from that folder. Confirm the login window shows the Venom icon and broker logos.
+3. Try Angel One login. Report whether the SSL CA certificate error is gone. Do not share passwords, API keys, auth codes, or tokens.
+4. Optionally run Test-VenomCandle.ps1 from PowerShell to verify the local server, Pine script engine, and desktop bridge.
+
+Do not move VenomTerminal.exe or cacert.pem out of the extracted folder.

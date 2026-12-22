@@ -1,6 +1,7 @@
 #include "ui/SettingsPanel.h"
 
 #include <imgui.h>
+#include <algorithm>
 
 namespace vc {
 namespace {
@@ -135,20 +136,27 @@ bool SettingsPanel::drawCandleTab(ChartStyle& style)
 
     sectionHeader("Candle Geometry");
     changed |= ImGui::Checkbox("Footprint chart", &style.footprintEnabled);
+    changed |= ImGui::Checkbox("Cluster chart", &style.clusterEnabled);
     sectionHeader("Footprint");
     changed |= ImGui::Checkbox("Highlight POC level", &style.footprintShowPoc);
     changed |= colorEdit("POC border color", style.footprintPocColor);
     int maxLevels = static_cast<int>(style.footprintMaxLevels);
-    if (ImGui::SliderInt("Max footprint levels", &maxLevels, 1, 12)) {
+    ImGui::SetNextItemWidth(76.0f);
+    if (ImGui::InputInt("Max footprint levels", &maxLevels, 0, 0)) {
+        maxLevels = std::clamp(maxLevels, 1, 12);
         style.footprintMaxLevels = static_cast<std::uint32_t>(maxLevels); changed = true;
     }
     int minTicks = static_cast<int>(style.footprintMinLevelTicks);
     int maxTicks = static_cast<int>(style.footprintMaxLevelTicks);
-    if (ImGui::SliderInt("Min level size (ticks)", &minTicks, 1, 100)) {
+    ImGui::SetNextItemWidth(76.0f);
+    if (ImGui::InputInt("Min level size (ticks)", &minTicks, 0, 0)) {
+        minTicks = std::clamp(minTicks, 1, 1000);
         style.footprintMinLevelTicks = static_cast<std::uint32_t>(minTicks); changed = true;
     }
-    if (ImGui::SliderInt("Max level size (ticks)", &maxTicks, minTicks, 100)) {
-        style.footprintMaxLevelTicks = static_cast<std::uint32_t>(std::max(maxTicks, minTicks)); changed = true;
+    ImGui::SetNextItemWidth(76.0f);
+    if (ImGui::InputInt("Max level size (ticks)", &maxTicks, 0, 0)) {
+        maxTicks = std::clamp(maxTicks, minTicks, 1000);
+        style.footprintMaxLevelTicks = static_cast<std::uint32_t>(maxTicks); changed = true;
     }
     changed |= ImGui::SliderFloat("Body width ratio",
         &style.bodyWidthRatio,      0.10f, 1.00f, "%.2f");

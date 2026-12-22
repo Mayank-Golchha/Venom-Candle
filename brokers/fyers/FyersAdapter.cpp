@@ -29,6 +29,7 @@ constexpr std::int64_t kNsPerSecond = 1'000'000'000ll;
 constexpr std::int64_t kSecondsPerDay = 86'400ll;
 constexpr const char* kCmCacheKey = "fyers_cm";
 constexpr const char* kFoCacheKey = "fyers_fo";
+constexpr const char* kMcxCacheKey = "fyers_mcx";
 
 std::mutex g_dataWsAdaptersMutex;
 std::unordered_map<fyers_data_ws_t*, FyersAdapter*> g_dataWsAdapters;
@@ -109,6 +110,7 @@ FyersAdapter::FyersAdapter(FyersConfig config)
     endpoints.tbtUrl = m_config.tbtUrl;
     endpoints.cmMasterUrl = m_config.cmMasterUrl;
     endpoints.foMasterUrl = m_config.foMasterUrl;
+    endpoints.mcxMasterUrl = m_config.mcxMasterUrl;
     m_rest.setEndpoints(std::move(endpoints));
     m_rest.timeoutSeconds = m_config.restTimeoutSeconds;
 
@@ -319,6 +321,10 @@ bool FyersAdapter::loadCredentialsFromJson(std::string_view json) {
             !foUrl.empty()) {
             m_config.foMasterUrl = foUrl;
         }
+        if (const std::string mcxUrl = firstNonEmpty(document, "mcx_master_url", "mcxMasterUrl");
+            !mcxUrl.empty()) {
+            m_config.mcxMasterUrl = mcxUrl;
+        }
         if (const std::string exch = firstNonEmpty(document, "default_exchange", "defaultExchange");
             !exch.empty()) {
             m_config.defaultExchange = upperAscii(exch);
@@ -334,6 +340,7 @@ bool FyersAdapter::loadCredentialsFromJson(std::string_view json) {
         endpoints.tbtUrl = m_config.tbtUrl;
         endpoints.cmMasterUrl = m_config.cmMasterUrl;
         endpoints.foMasterUrl = m_config.foMasterUrl;
+        endpoints.mcxMasterUrl = m_config.mcxMasterUrl;
         m_rest.setEndpoints(std::move(endpoints));
 
         setCredentials(std::move(creds));
@@ -1453,10 +1460,12 @@ std::size_t FyersAdapter::downloadInstrumentCatalog() {
 
     const std::string cmCsv = loadSegment(kCmCacheKey, m_config.cmMasterUrl);
     const std::string foCsv = loadSegment(kFoCacheKey, m_config.foMasterUrl);
+    const std::string mcxCsv = loadSegment(kMcxCacheKey, m_config.mcxMasterUrl);
 
     std::vector<fyers::SymbolRecord> parsed;
     if (!cmCsv.empty()) (void)fyers::parseSymbolMasterCsv(cmCsv, /*foSegment=*/false, parsed);
     if (!foCsv.empty()) (void)fyers::parseSymbolMasterCsv(foCsv, /*foSegment=*/true, parsed);
+    if (!mcxCsv.empty()) (void)fyers::parseSymbolMasterCsv(mcxCsv, /*foSegment=*/true, parsed, "MCX");
 
     std::size_t count = 0;
     {

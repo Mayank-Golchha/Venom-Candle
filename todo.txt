@@ -1,0 +1,14 @@
+1.) In broker api there is something called max concurrent socket connections,check it in future not now
+
+2.) add similar indicator to Deep-M IVB
+
+3.) Add ml based regime indicators
+
+4.) Liquidity heatmap indicator - Depth history is sampled at most 10 times per second, even if updates arrive faster.
+
+5.) In dashboard if you open it around 9am then previous historical + current day data comes
+
+6.) Scanner for F&O Short Covering Price Up + Open Interest (OI) Down after several sessions of heavy short buildup (Price Down + OI Up).
+
+
+7.) A Powerful simulator that takes predefined events say user choose event A and B and it find P(A/B) ,A can be new High,B can be breakout of previous day High

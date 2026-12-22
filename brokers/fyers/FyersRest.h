@@ -34,6 +34,7 @@ public:
         std::string tbtUrl = "https://api-t1.fyers.in/indus/home/tbtws";
         std::string cmMasterUrl = "https://public.fyers.in/sym_details/NSE_CM.csv";
         std::string foMasterUrl = "https://public.fyers.in/sym_details/NSE_FO.csv";
+        std::string mcxMasterUrl = "https://public.fyers.in/sym_details/MCX_COM.csv";
     };
 
     using Response = common::RestClient::Response;

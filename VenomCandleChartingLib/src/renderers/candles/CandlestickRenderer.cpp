@@ -85,7 +85,7 @@ void CandlestickRenderer::prepare(const Chart& chart, const ChartLayout& layout)
     const ChartViewport& viewport = chart.viewport();
     const CandleSeries& series = chart.series();
 
-    if (m_style.footprintEnabled) {
+    if (m_style.footprintEnabled || m_style.clusterEnabled) {
         if (!m_instances.empty()) {
             m_instances.clear();
             ++m_revision;

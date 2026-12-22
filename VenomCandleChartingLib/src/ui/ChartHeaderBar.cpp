@@ -40,9 +40,11 @@ bool iconButton(const char* id, int kind, bool selected = false)
     const bool clicked = ImGui::Button(id, {32.0f, 28.0f});
     ImGui::PopStyleColor(3);
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImU32 color = ImGui::IsItemHovered() ? IM_COL32(240, 243, 248, 255)
-                                                : IM_COL32(185, 192, 204, 255);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", kind == 1 ? "Indicators" : "Chart style");
+    const bool hovered = ImGui::IsItemHovered();
+    const ImU32 color = kind == 3
+        ? (selected ? IM_COL32(86, 224, 196, 255) : hovered ? IM_COL32(160, 244, 224, 255) : IM_COL32(106, 194, 183, 255))
+        : hovered ? IM_COL32(240, 243, 248, 255) : IM_COL32(185, 192, 204, 255);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", kind == 1 ? "Indicators" : kind == 3 ? "Trading Buddy" : "Chart style");
     if (kind == 0) { // candle style
         const float ox = origin.x + 2.0f, oy = origin.y;
         draw->AddRect({ox + 16.5f, oy + 10.5f}, {ox + 21.5f, oy + 18.5f}, color, 0.5f, 1.0f, 0);
@@ -53,6 +55,19 @@ bool iconButton(const char* id, int kind, bool selected = false)
         draw->AddRectFilled({ox + 9.0f, oy + 8.0f}, {ox + 12.0f, oy + 20.0f}, color);
         draw->AddLine({ox + 10.5f, oy + 4.0f}, {ox + 10.5f, oy + 7.5f}, color, 1.0f);
         draw->AddLine({ox + 10.5f, oy + 20.5f}, {ox + 10.5f, oy + 24.0f}, color, 1.0f);
+    } else if (kind == 3) {
+        const float ox = origin.x + 2.0f, oy = origin.y;
+        const ImU32 glow = selected ? IM_COL32(43, 204, 172, 42) : IM_COL32(43, 204, 172, 24);
+        draw->AddCircleFilled({ox + 15.0f, oy + 14.0f}, 11.0f, glow);
+        draw->AddLine({ox + 15.0f, oy + 5.0f}, {ox + 15.0f, oy + 8.0f}, color, 1.5f);
+        draw->AddCircleFilled({ox + 15.0f, oy + 4.5f}, 1.8f, color);
+        draw->AddRectFilled({ox + 7.0f, oy + 8.0f}, {ox + 23.0f, oy + 21.0f}, IM_COL32(18, 30, 35, 255), 4.0f);
+        draw->AddRect({ox + 7.0f, oy + 8.0f}, {ox + 23.0f, oy + 21.0f}, color, 4.0f, 0, 1.5f);
+        draw->AddLine({ox + 5.0f, oy + 13.0f}, {ox + 7.0f, oy + 13.0f}, color, 1.5f);
+        draw->AddLine({ox + 23.0f, oy + 13.0f}, {ox + 25.0f, oy + 13.0f}, color, 1.5f);
+        draw->AddCircleFilled({ox + 11.5f, oy + 13.5f}, 1.35f, color);
+        draw->AddCircleFilled({ox + 18.5f, oy + 13.5f}, 1.35f, color);
+        draw->AddLine({ox + 12.0f, oy + 17.5f}, {ox + 18.0f, oy + 17.5f}, color, 1.35f);
     } else if (kind == 1) {
         const float ox = origin.x + 2.0f, oy = origin.y;
         draw->AddLine({ox + 11.0f, oy + 11.5f}, {ox + 18.0f, oy + 11.5f}, color, 1.0f);
@@ -113,6 +128,8 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
                                         const Instrument& active,
                                         const Timeframe& timeframe,
                                         bool footprintEnabled,
+                                        bool clusterEnabled,
+                                        bool tradingBuddyOpen,
                                         bool& showDOM,
                                         unsigned& newDOMWindows,
                                         bool& showTimeAndSales,
@@ -188,11 +205,14 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
                 const auto matches = catalog.search(m_search.data(), 30);
                 if (matches.empty()) ImGui::TextDisabled("No matching instruments");
                 if (searchSubmitted) {
-                    const auto exact = std::find_if(matches.begin(), matches.end(), [&](const Instrument* item) {
+                    auto exact = std::find_if(matches.begin(), matches.end(), [&](const Instrument* item) {
                         return sameSymbol(item->symbol, m_search.data()) ||
                             (sameSymbol(m_search.data(), "BANKNIFTY") &&
                                 (sameSymbol(item->symbol, "NIFTY BANK") || sameSymbol(item->name, "NIFTY BANK")));
                     });
+                    if (!matches.empty() && matches.front()->isIndex &&
+                        (sameSymbol(m_search.data(), "NIFTY") || sameSymbol(m_search.data(), "SENSEX")))
+                        exact = matches.begin();
                     if (exact != matches.end()) {
                         action.instrument = **exact;
                         std::snprintf(m_search.data(), m_search.size(), "%s", (*exact)->symbol.c_str());
@@ -251,14 +271,21 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
             ImGui::EndPopup();
         }
         ImGui::SameLine(0.0f, 14.0f);
-        if (iconButton("##chart_style", 0, footprintEnabled)) ImGui::OpenPopup("##chart_types");
+        if (iconButton("##chart_style", 0, footprintEnabled || clusterEnabled)) ImGui::OpenPopup("##chart_types");
         const ImVec2 chartStyleButton = ImGui::GetItemRectMin();
         ImGui::SetNextWindowPos({chartStyleButton.x, ImGui::GetWindowPos().y + ImGui::GetWindowSize().y}, ImGuiCond_Appearing);
         if (ImGui::BeginPopup("##chart_types")) {
-            if (ImGui::MenuItem("Candles", nullptr, !footprintEnabled))
-                action.footprintEnabled = false;
-            if (ImGui::MenuItem("Footprint", nullptr, footprintEnabled))
+            if (ImGui::MenuItem("Candles", nullptr, !footprintEnabled && !clusterEnabled)) {
+                action.footprintEnabled = false; action.clusterEnabled = false;
+            }
+            if (ImGui::MenuItem("Footprint", nullptr, footprintEnabled)) {
                 action.footprintEnabled = true;
+                action.clusterEnabled = false;
+            }
+            if (ImGui::MenuItem("Cluster chart", nullptr, clusterEnabled)) {
+                action.footprintEnabled = false;
+                action.clusterEnabled = true;
+            }
             ImGui::EndPopup();
         }
         ImGui::SameLine();
@@ -310,8 +337,10 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
             else ImGui::TextColored({0.95f, 0.42f, 0.38f, 1.0f}, "%.*s",
                                     static_cast<int>(error.size()), error.data());
         }
-        const float rightX = ImGui::GetWindowWidth() - 252.0f;
+        const float rightX = ImGui::GetWindowWidth() - 294.0f;
         ImGui::SameLine(rightX);
+        if (iconButton("##trading_buddy", 3, tradingBuddyOpen)) action.toggleTradingBuddy = true;
+        ImGui::SameLine();
         ImGui::BeginDisabled();
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.88f, 0.18f, 0.24f, 1.0f});
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.95f, 0.25f, 0.30f, 1.0f});

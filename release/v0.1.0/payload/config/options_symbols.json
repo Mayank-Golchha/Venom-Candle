@@ -1,0 +1,12 @@
+{
+  "symbols": [
+    { "name": "NIFTY 50", "symbol": "NIFTY", "exchange": "NSE" },
+    { "name": "Nifty Bank", "symbol": "BANKNIFTY", "exchange": "NSE" },
+    { "name": "Nifty Financial Services", "symbol": "FINNIFTY", "exchange": "NSE" },
+    { "name": "Nifty Midcap Select", "symbol": "MIDCPNIFTY", "exchange": "NSE" },
+    { "name": "Nifty Next 50", "symbol": "NIFTYNXT50", "exchange": "NSE" },
+    { "name": "BSE Sensex", "symbol": "SENSEX", "exchange": "BSE" },
+    { "name": "BSE Bankex", "symbol": "BANKEX", "exchange": "BSE" },
+    { "name": "BSE Sensex 50", "symbol": "SENSEX50", "exchange": "BSE" }
+  ]
+}

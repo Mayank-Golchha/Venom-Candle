@@ -6,8 +6,28 @@
 #include <cmath>
 #include <fstream>
 #include <map>
+#include <string_view>
 
 namespace vc {
+namespace {
+std::string underlyingRoot(std::string_view cacheKey)
+{
+    // Instrument cache keys are exchange:symbol[:id]. Some adapters include
+    // a colon in exchange, so read the symbol from the end of the key.
+    const auto last = cacheKey.rfind(':');
+    const auto previous = last == std::string_view::npos ? std::string_view::npos
+        : cacheKey.rfind(':', last - 1);
+    auto symbol = cacheKey.substr(previous == std::string_view::npos ? 0 : previous + 1,
+        last == std::string_view::npos ? std::string_view::npos : last - (previous + 1));
+    // A key without an id is exchange:symbol; in that case the final token is
+    // already the symbol. A bare symbol is also accepted.
+    if (previous == std::string_view::npos && last != std::string_view::npos)
+        symbol = cacheKey.substr(last + 1);
+    const auto suffix = symbol.find('-');
+    if (suffix != std::string_view::npos) symbol = symbol.substr(0, suffix);
+    return std::string(symbol);
+}
+}
 
 GexHeatmap::GexHeatmap(std::filesystem::path settingsPath) : m_settingsPath(std::move(settingsPath))
 {
@@ -107,23 +127,11 @@ void GexHeatmap::updateOptionChain(const CandleSeries& series, const OptionChain
         return;
     }
     std::string quoteUnderlying(underlying);
-    const auto symbolStart = quoteUnderlying.find(':');
-    const auto symbolEnd = symbolStart == std::string::npos ? std::string::npos
-        : quoteUnderlying.find(':', symbolStart + 1);
-    std::string root = quoteUnderlying.substr(symbolStart == std::string::npos ? 0 : symbolStart + 1,
-        symbolEnd == std::string::npos ? std::string::npos : symbolEnd - symbolStart - 1);
-    if (const auto suffix = root.find('-'); suffix != std::string::npos) root.resize(suffix);
+    const std::string root = underlyingRoot(quoteUnderlying);
     auto expiries = chain.expiries(quoteUnderlying);
     std::size_t bestQuoteCount = 0;
     for (const auto& candidate : chain.underlyings()) {
-        const auto candidateStart = candidate.find(':');
-        const auto candidateEnd = candidateStart == std::string::npos ? std::string::npos
-            : candidate.find(':', candidateStart + 1);
-        std::string candidateSymbol = candidate.substr(
-            candidateStart == std::string::npos ? 0 : candidateStart + 1,
-            candidateEnd == std::string::npos ? std::string::npos : candidateEnd - candidateStart - 1);
-        if (const auto suffix = candidateSymbol.find('-'); suffix != std::string::npos)
-            candidateSymbol.resize(suffix);
+        const std::string candidateSymbol = underlyingRoot(candidate);
         if (candidateSymbol != root) continue;
         const auto candidateExpiries = chain.expiries(candidate);
         std::size_t candidateQuotes = 0;

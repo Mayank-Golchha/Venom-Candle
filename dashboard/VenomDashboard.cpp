@@ -972,6 +972,18 @@ std::string upper(std::string value)
     return value;
 }
 
+enum class SearchCategory { All, Stocks, Futures, Options, Commodity };
+
+SearchCategory searchCategory(const Instrument& instrument)
+{
+    const auto symbol = upper(instrument.symbol);
+    if (symbol.ends_with("CE") || symbol.ends_with("PE")) return SearchCategory::Options;
+    if (upper(instrument.exchange).find("MCX") != std::string::npos || symbol.starts_with("MCX:"))
+        return SearchCategory::Commodity;
+    if (symbol.ends_with("FUT")) return SearchCategory::Futures;
+    return SearchCategory::Stocks;
+}
+
 std::string normalizedIndexSymbol(const Instrument& instrument)
 {
     std::string symbol = upper(instrument.symbol);
@@ -1144,20 +1156,26 @@ void applyDashboardStyle()
     c[ImGuiCol_CheckMark] = {.82f,.25f,.30f,1};
 }
 
+bool navigationButton(const char* label, const ImVec2& size, bool active = false)
+{
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.2f);
+    ImGui::PushStyleColor(ImGuiCol_Text, active ? ImVec4(1.0f,.76f,.78f,1) : ImVec4(.78f,.83f,.89f,1));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0,0,0,0));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(.55f,.10f,.15f,.30f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(.68f,.12f,.18f,.42f));
+    const bool clicked = ImGui::Button(label, size);
+    ImGui::PopStyleColor(4);
+    ImGui::PopFont();
+    return clicked;
+}
+
 bool menuItem(const char* label, bool active = false, bool enabled = true)
 {
-    (void)active;
     if (!enabled) {
         ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.0f);
         ImGui::BeginDisabled();
     }
-    ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.035f,.04f,.05f,1));
-    const ImVec4 menuBackground(.86f,.88f,.90f,1);
-    ImGui::PushStyleColor(ImGuiCol_Button, menuBackground);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, menuBackground);
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, menuBackground);
-    const bool clicked = ImGui::Button(label, ImVec2(0, 38));
-    ImGui::PopStyleColor(4);
+    const bool clicked = navigationButton(label, ImVec2(0, 38), active);
     if (!enabled) {
         ImGui::EndDisabled();
         ImGui::PopStyleVar();
@@ -1253,7 +1271,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     std::atomic<bool> catalogReady{false};
     std::thread catalogWorker([&] {
         try {
-            instruments = connection.adapter().chartInstruments();
+            instruments = connection.adapter().searchInstruments();
             std::sort(instruments.begin(), instruments.end(), [](const auto& a, const auto& b) {
                 return key(a) < key(b);
             });
@@ -1297,6 +1315,10 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     std::vector<std::uint64_t> dashboardHistoryGenerations;
     // Market-data generations are shared across charts and auxiliary feeds.
     char search[128]{};
+    char watchSearch[128]{};
+    bool focusSearch = false;
+    bool searchPanelOpen = false;
+    SearchCategory searchFilter = SearchCategory::All;
     std::vector<std::size_t> indexInstruments, popularInstruments, niftyInstruments, nseIndexInstruments;
     std::vector<std::string> watchlistKeys;
     int selectedNseGroup = 0, nsePage = 0, selectedSector = -1;
@@ -1454,6 +1476,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     auto toggleWatchlist = [&](std::size_t index) {
         const auto symbolKey=key(instruments[index]);
         const auto it=std::find(watchlistKeys.begin(),watchlistKeys.end(),symbolKey);
+        watchlistLimitReached=false;
         if(it==watchlistKeys.end()) {
             if(watchlistKeys.size()>=10) { watchlistLimitReached=true; return; }
             watchlistKeys.push_back(symbolKey);
@@ -1531,34 +1554,39 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
         ImGui::SetCursorPos({24,16});
         if (appLogo) ImGui::Image((ImTextureID)appLogo, ImVec2(36,36));
         ImGui::SameLine(0,28);
-        if (lightButton("##search-icon", ImVec2(42,38))) ImGui::SetKeyboardFocusHere();
+        if (navigationButton("##search-icon", ImVec2(42,38))) ImGui::SetKeyboardFocusHere();
         {
             const ImVec2 p = ImGui::GetItemRectMin(); auto* dl = ImGui::GetWindowDrawList();
-            dl->AddCircle(ImVec2(p.x+18,p.y+16),6,IM_COL32(45,51,60,255),16,1.8f);
-            dl->AddLine(ImVec2(p.x+22,p.y+21),ImVec2(p.x+28,p.y+27),IM_COL32(45,51,60,255),1.8f);
+            dl->AddCircle(ImVec2(p.x+18,p.y+16),6,IM_COL32(199,211,226,255),16,1.8f);
+            dl->AddLine(ImVec2(p.x+22,p.y+21),ImVec2(p.x+28,p.y+27),IM_COL32(199,211,226,255),1.8f);
         }
         ImGui::SameLine(0,4); ImGui::SetNextItemWidth(240);
+        if (focusSearch) { ImGui::SetWindowFocus(); ImGui::SetKeyboardFocusHere(); focusSearch=false; }
         const bool enter = ImGui::InputTextWithHint("##symbol-search", "Search symbols...", search, sizeof(search),
                                                     ImGuiInputTextFlags_EnterReturnsTrue);
+        if (ImGui::IsItemEdited()) { searchPanelOpen=true; searchFilter=SearchCategory::All; }
+        if (ImGui::IsItemClicked() || ImGui::IsItemActive()) searchPanelOpen=true;
+        const ImVec2 searchAnchor = ImGui::GetItemRectMin();
+        const float searchBottom = ImGui::GetItemRectMax().y;
         ImGui::SameLine(0,20); ImGui::SetCursorPosY(15);
         if (menuItem("Overview", !scannerPage)) scannerPage = false;
         ImGui::SameLine(0,4); if (menuItem("Scanner", scannerPage)) scannerPage = true;
         ImGui::SameLine();
         ImGui::SetCursorPos({ImGui::GetWindowWidth() - 142.0f, 15.0f});
-        if (lightButton("##window-minimize", ImVec2(38, 38))) SDL_MinimizeWindow(window);
+        if (navigationButton("##window-minimize", ImVec2(38, 38))) SDL_MinimizeWindow(window);
         {
             const ImVec2 p = ImGui::GetItemRectMin();
-            ImGui::GetWindowDrawList()->AddLine({p.x + 12, p.y + 25}, {p.x + 26, p.y + 25}, IM_COL32(35, 41, 50, 255), 1.8f);
+            ImGui::GetWindowDrawList()->AddLine({p.x + 12, p.y + 25}, {p.x + 26, p.y + 25}, IM_COL32(199, 211, 226, 255), 1.8f);
         }
         ImGui::SameLine(0, 4);
         const bool maximized = (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) != 0;
-        if (lightButton("##window-maximize", ImVec2(38, 38))) {
+        if (navigationButton("##window-maximize", ImVec2(38, 38))) {
             if (maximized) SDL_RestoreWindow(window); else SDL_MaximizeWindow(window);
         }
         {
             const ImVec2 p = ImGui::GetItemRectMin();
             auto* dl = ImGui::GetWindowDrawList();
-            const ImU32 color = IM_COL32(35, 41, 50, 255);
+            const ImU32 color = IM_COL32(199, 211, 226, 255);
             if (maximized) {
                 dl->AddRect({p.x + 14, p.y + 11}, {p.x + 27, p.y + 23}, color, 0, 0, 1.5f);
                 dl->AddRect({p.x + 11, p.y + 14}, {p.x + 24, p.y + 27}, color, 0, 0, 1.5f);
@@ -1567,12 +1595,12 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             }
         }
         ImGui::SameLine(0, 4);
-        if (lightButton("##window-close", ImVec2(38, 38))) done = true;
+        if (navigationButton("##window-close", ImVec2(38, 38))) done = true;
         {
             const ImVec2 p = ImGui::GetItemRectMin();
             auto* dl = ImGui::GetWindowDrawList();
-            dl->AddLine({p.x + 13, p.y + 13}, {p.x + 25, p.y + 25}, IM_COL32(35, 41, 50, 255), 1.8f);
-            dl->AddLine({p.x + 25, p.y + 13}, {p.x + 13, p.y + 25}, IM_COL32(35, 41, 50, 255), 1.8f);
+            dl->AddLine({p.x + 13, p.y + 13}, {p.x + 25, p.y + 25}, IM_COL32(199, 211, 226, 255), 1.8f);
+            dl->AddLine({p.x + 25, p.y + 13}, {p.x + 13, p.y + 25}, IM_COL32(199, 211, 226, 255), 1.8f);
         }
         if(scannerPage && !dashboardFeedPausedForScanner) {
             unsubscribeAll();
@@ -1588,7 +1616,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             std::unordered_map<std::string,std::size_t> equityBySymbol;
             for(std::size_t i=0;i<instruments.size();++i) {
                 const auto& instrument=instruments[i];
-                if(instrument.exchange!="NSE" || instrument.isIndex) continue;
+                if(instrument.exchange!="NSE" || instrument.isIndex || searchCategory(instrument)!=SearchCategory::Stocks) continue;
                 std::string symbol=instrument.symbol;
                 std::transform(symbol.begin(),symbol.end(),symbol.begin(),[](unsigned char c){return static_cast<char>(std::toupper(c));});
                 if(symbol.ends_with("-EQ")) symbol.resize(symbol.size()-3);
@@ -1719,9 +1747,9 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
         }
         // Reserve a separate right-side group for the custom window controls.
         ImGui::SameLine(ImGui::GetWindowWidth()-320); ImGui::SetCursorPosY(15);
-        if (lightButton("About", ImVec2(66,38))) ImGui::OpenPopup("about-popup");
+        if (navigationButton("About", ImVec2(66,38))) ImGui::OpenPopup("about-popup");
         ImGui::SameLine(0,8);
-        if (lightButton("Account", ImVec2(90,38))) ImGui::OpenPopup("account-popup");
+        if (navigationButton("Account", ImVec2(90,38))) ImGui::OpenPopup("account-popup");
         if (ImGui::BeginPopup("about-popup")) {
             ImGui::TextColored(ImVec4(.35f,.63f,.98f,1), "VENOM CANDLE");
             ImGui::Separator(); ImGui::TextWrapped("A focused market workspace for charts, live data and analysis.");
@@ -1733,6 +1761,21 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             ImGui::Text("Available live slots: %zu", connection.adapter().availableLiveSubscriptionSlots());
             ImGui::Text("Broker limit: %zu", connection.adapter().maxLiveSubscriptions());
             ImGui::EndPopup();
+        }
+        {
+            const ImVec2 bar = ImGui::GetWindowPos();
+            const ImVec2 extent = ImGui::GetWindowSize();
+            const float bottom = bar.y + extent.y;
+            const float middle = bar.x + extent.x * .5f;
+            auto* draw = ImGui::GetWindowDrawList();
+            const ImU32 clear = IM_COL32(190, 22, 42, 0);
+            const ImU32 glow = IM_COL32(220, 30, 52, 70);
+            draw->AddRectFilledMultiColor({bar.x, bottom - 7}, {bar.x + extent.x, bottom - 1},
+                clear, clear, glow, glow);
+            const ImU32 edge = IM_COL32(112, 14, 30, 230);
+            const ImU32 shine = IM_COL32(255, 87, 104, 255);
+            draw->AddRectFilledMultiColor({bar.x, bottom - 2}, {middle, bottom}, edge, shine, shine, edge);
+            draw->AddRectFilledMultiColor({middle, bottom - 2}, {bar.x + extent.x, bottom}, shine, edge, edge, shine);
         }
         ImGui::EndChild(); ImGui::PopStyleColor();
 
@@ -2148,21 +2191,26 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
         std::vector<std::size_t> rows;
         std::string query=search;
         std::transform(query.begin(),query.end(),query.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
-        std::size_t matchingCount = 0;
         for (std::size_t i=0;catalogLoaded && !query.empty() && i<instruments.size();++i) {
             const auto& instrument = instruments[i];
+            if(searchFilter != SearchCategory::All && searchCategory(instrument) != searchFilter) continue;
             const bool exchangeMatches = instrument.exchange.size() == query.size() &&
                 std::equal(instrument.exchange.begin(), instrument.exchange.end(), query.begin(),
                     [](unsigned char a, unsigned char b) { return std::tolower(a) == b; });
             if (containsIgnoreCase(instrument.symbol, query) ||
                 containsIgnoreCase(instrument.name, query) || exchangeMatches) {
-                ++matchingCount;
-                if (rows.size() < 50) rows.push_back(i);
+                if (searchCategory(instrument) == SearchCategory::Stocks) {
+                    const auto firstDerivative=std::find_if(rows.begin(),rows.end(),[&](auto index) {
+                        return searchCategory(instruments[index]) != SearchCategory::Stocks;
+                    });
+                    rows.insert(firstDerivative,i);
+                    if (rows.size()>50) rows.pop_back();
+                } else if (rows.size()<50) rows.push_back(i);
             }
         }
         if (!query.empty() && catalogLoaded && enter && !rows.empty()) { selectedInstrument=instruments[rows.front()]; chosen=true; done=true; }
         ImGui::SetCursorPos({28,22});
-        if (query.empty()) {
+        {
             static const char* groupNames[] = {"Broad market","Sectoral","Thematic","Strategy"};
             auto findEquity = [&](std::string_view symbol) -> std::optional<std::size_t> {
                 for (std::size_t i=0;i<instruments.size();++i) {
@@ -2455,7 +2503,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             const std::size_t breadthN=advances+declines+unchanged;
             const float breadthW=ImGui::GetContentRegionAvail().x;
             ImGui::BeginChild("##breadth",ImVec2(0,88),true);
-            ImGui::TextColored(ImVec4(.88f,.92f,.97f,1),"NIFTY 50  ·  MARKET BREADTH");
+            ImGui::TextColored(ImVec4(.88f,.92f,.97f,1),"NIFTY 50  |  MARKET BREADTH");
             ImGui::SameLine(ImGui::GetWindowWidth()-150);
             ImGui::TextDisabled("%zu / 50 valid quotes",breadthN);
             const float barW=ImGui::GetContentRegionAvail().x;
@@ -2469,11 +2517,11 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 dl->AddRectFilled(ImVec2(ImGui::GetCursorScreenPos().x+advW,barY),ImVec2(ImGui::GetCursorScreenPos().x+advW+decW,barY+9),IM_COL32(218,72,82,255),4);
             }
             ImGui::Dummy(ImVec2(0,16));
-            ImGui::TextColored(ImVec4(.23f,.82f,.57f,1),"▲ %zu",advances); ImGui::SameLine(0,24);
-            ImGui::TextColored(ImVec4(.96f,.37f,.42f,1),"▼ %zu",declines); ImGui::SameLine(0,24);
-            ImGui::TextColored(ImVec4(.65f,.70f,.77f,1),"— %zu",unchanged); ImGui::SameLine(0,24);
+            ImGui::TextColored(ImVec4(.23f,.82f,.57f,1),"UP %zu",advances); ImGui::SameLine(0,24);
+            ImGui::TextColored(ImVec4(.96f,.37f,.42f,1),"DOWN %zu",declines); ImGui::SameLine(0,24);
+            ImGui::TextColored(ImVec4(.65f,.70f,.77f,1),"FLAT %zu",unchanged); ImGui::SameLine(0,24);
             if(declines) ImGui::Text("A/D  %.2f",static_cast<double>(advances)/declines);
-            else if(advances) ImGui::Text("A/D  ∞");
+            else if(advances) ImGui::Text("A/D  inf");
             else ImGui::TextDisabled("A/D  --");
             ImGui::SameLine(0,24);
             if(breadthN) ImGui::Text("Above close  %.1f%%",100.0*breadthAbove/breadthN);
@@ -2481,9 +2529,43 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             ImGui::EndChild();
 
             const float leftW=ImGui::GetContentRegionAvail().x*.48f;
-            ImGui::BeginChild("##watchlist-panel",ImVec2(leftW,218),true);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
+            ImGui::BeginChild("##watchlist-panel",ImVec2(leftW,310),true);
+            ImGui::PopStyleVar();
+            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.15f);
             ImGui::TextColored(ImVec4(.90f,.93f,.97f,1),"WATCHLIST");
-            ImGui::SameLine(ImGui::GetWindowWidth()-75); ImGui::TextDisabled("%zu / 10",currentWatchlist.size());
+            ImGui::SameLine(0,12);
+            if(ImGui::SmallButton("+ Add")) { watchSearch[0]='\0'; ImGui::OpenPopup("##add-watch-stock"); }
+            ImGui::SameLine(); ImGui::TextDisabled("%zu / 10",currentWatchlist.size());
+            if(ImGui::BeginPopup("##add-watch-stock")) {
+                ImGui::TextUnformatted("Add to watchlist");
+                if(ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+                ImGui::SetNextItemWidth(320);
+                ImGui::InputTextWithHint("##watch-search","Search stock or company",watchSearch,sizeof(watchSearch));
+                ImGui::Separator();
+                ImGui::BeginChild("##watch-search-results",ImVec2(360,240),false);
+                const std::string query=upper(watchSearch);
+                std::size_t found=0;
+                if(!query.empty()) for(std::size_t i=0;i<instruments.size() && found<50;++i) {
+                    const auto& ins=instruments[i];
+                    if(ins.isIndex || (upper(ins.symbol).find(query)==std::string::npos && upper(ins.name).find(query)==std::string::npos)) continue;
+                    ++found;
+                    const bool watched=std::find(watchlistKeys.begin(),watchlistKeys.end(),key(ins))!=watchlistKeys.end();
+                    ImGui::PushID(static_cast<int>(i));
+                    if(watched) ImGui::TextDisabled("%s (added)",ins.symbol.c_str());
+                    else if(ImGui::Selectable((ins.symbol+"  |  "+ins.exchange).c_str())) {
+                        toggleWatchlist(i);
+                        if(watchlistKeys.size()<=10 && std::find(watchlistKeys.begin(),watchlistKeys.end(),key(ins))!=watchlistKeys.end())
+                            ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::PopID();
+                }
+                if(query.empty()) ImGui::TextDisabled("Type a symbol or company name.");
+                else if(!found) ImGui::TextDisabled("No matching stocks.");
+                if(watchlistKeys.size()>=10) ImGui::TextDisabled("Watchlist is full.");
+                ImGui::EndChild();
+                ImGui::EndPopup();
+            }
             ImGui::Separator();
             if(ImGui::BeginTable("##watch-table",4,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerH|ImGuiTableFlags_SizingStretchProp)) {
                 ImGui::TableSetupColumn("SYMBOL",ImGuiTableColumnFlags_WidthStretch);
@@ -2492,42 +2574,49 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 ImGui::TableSetupColumn("",ImGuiTableColumnFlags_WidthFixed,28);
                 for(auto i:currentWatchlist) {
                     const auto& ins=instruments[i]; const Quote q=quoteFor(i);
-                    ImGui::PushID(static_cast<int>(i)); ImGui::TableNextRow(ImGuiTableRowFlags_None,29);
+                    ImGui::PushID(static_cast<int>(i)); ImGui::TableNextRow(ImGuiTableRowFlags_None,36);
                     ImGui::TableSetColumnIndex(0);
-                    if(ImGui::Selectable(ins.symbol.c_str(),false,ImGuiSelectableFlags_SpanAllColumns)){selectedInstrument=ins;chosen=true;done=true;}
+                    if(ImGui::Selectable(ins.symbol.c_str())){selectedInstrument=ins;chosen=true;done=true;}
                     ImGui::TableSetColumnIndex(1); if(q.valid)ImGui::Text("%.2f",q.last);else ImGui::TextDisabled("--");
                     ImGui::TableSetColumnIndex(2); if(q.valid&&q.hasPreviousClose)ImGui::TextColored(q.change>=0?ImVec4(.23f,.82f,.57f,1):ImVec4(.96f,.37f,.42f,1),"%+.2f",q.changePercent);else ImGui::TextDisabled("--");
-                    ImGui::TableSetColumnIndex(3); if(ImGui::SmallButton("×"))toggleWatchlist(i);
+                    ImGui::TableSetColumnIndex(3); if(ImGui::SmallButton("x"))toggleWatchlist(i);
                     ImGui::PopID();
                 }
                 ImGui::EndTable();
             }
-            if(currentWatchlist.empty()) ImGui::TextDisabled("Add symbols from search results.");
+            if(currentWatchlist.empty()) ImGui::TextDisabled("Use + Add to search for a stock.");
             if(watchlistLimitReached) ImGui::TextColored(ImVec4(.96f,.65f,.25f,1),"Watchlist limit reached.");
+            ImGui::PopFont();
             ImGui::EndChild();
             ImGui::SameLine(0,10);
-            ImGui::BeginChild("##movers-panel",ImVec2(0,218),true);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 10));
+            ImGui::BeginChild("##movers-panel",ImVec2(0,310),true);
+            ImGui::PopStyleVar();
+            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.15f);
             ImGui::TextColored(ImVec4(.90f,.93f,.97f,1),"NIFTY 50 MOVERS");
             ImGui::SameLine(ImGui::GetWindowWidth()-95); ImGui::TextDisabled("%zu live",movers.size());
             ImGui::Separator();
             const float half=(ImGui::GetContentRegionAvail().x-10)/2;
             for(int side=0;side<2;++side) {
                 if(side)ImGui::SameLine(0,10);
-                ImGui::BeginChild(side?"##top-losers":"##top-gainers",ImVec2(half,160),false);
+                ImGui::BeginChild(side?"##top-losers":"##top-gainers",ImVec2(half,250),false);
+                ImGui::Indent(8);
                 ImGui::TextColored(side?ImVec4(.96f,.37f,.42f,1):ImVec4(.23f,.82f,.57f,1),side?"LOSERS":"GAINERS");
                 int shown=0;
                 for(std::size_t n=0;n<movers.size()&&shown<5;++n) {
                     const auto& e=side?movers[movers.size()-1-n]:movers[n];
                     if((side==0&&e.second.changePercent<0)||(side==1&&e.second.changePercent>=0))continue;
                     const auto& ins=instruments[e.first];
-                    if(ImGui::Selectable(ins.symbol.c_str(),false,0,ImVec2(0,23))){selectedInstrument=ins;chosen=true;done=true;}
+                    if(ImGui::Selectable(ins.symbol.c_str(),false,0,ImVec2(0,36))){selectedInstrument=ins;chosen=true;done=true;}
                     ImGui::SameLine(ImGui::GetWindowWidth()-70);
                     ImGui::TextColored(side?ImVec4(.96f,.37f,.42f,1):ImVec4(.23f,.82f,.57f,1),"%+.2f%%",e.second.changePercent);
                     ++shown;
                 }
                 if(!shown)ImGui::TextDisabled("No valid quotes");
+                ImGui::Unindent(8);
                 ImGui::EndChild();
             }
+            ImGui::PopFont();
             ImGui::EndChild();
             ImGui::Dummy(ImVec2(0,12));
 
@@ -2609,48 +2698,63 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 ImGui::EndChild();
                 ImGui::TextDisabled("Select a sector index, then use its constituent view.");
             }
-        } else {
+        }
+        if (searchPanelOpen && !query.empty()) {
+            ImGui::SetNextWindowPos({searchAnchor.x,searchBottom+8},ImGuiCond_Always);
+            const float searchHeight=std::clamp(112.0f + 40.0f * static_cast<float>(rows.size()),
+                                               140.0f, 360.0f);
+            ImGui::SetNextWindowSize({500,searchHeight},ImGuiCond_Always);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(14,12));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,ImVec2(8,6));
+            ImGui::Begin("##dashboard-search-results",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
+                ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing);
             ImGui::TextColored(ImVec4(.94f,.96f,.99f,1),"Search results");
-            ImGui::SameLine(0,12); ImGui::TextColored(ImVec4(.48f,.56f,.67f,1),"Showing up to 50 matching instruments");
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY()+12);
+            constexpr const char* filters[]={"All","Stocks","Futures","Options","Commodity"};
+            constexpr SearchCategory categories[]={SearchCategory::All,SearchCategory::Stocks,SearchCategory::Futures,SearchCategory::Options,SearchCategory::Commodity};
+            for(int f=0;f<5;++f) {
+                if(f) ImGui::SameLine(0,6);
+                const bool selected=searchFilter==categories[f];
+                ImGui::PushStyleColor(ImGuiCol_Button,selected?ImVec4(.48f,.12f,.17f,1):ImVec4(.10f,.14f,.19f,1));
+                if(ImGui::SmallButton(filters[f])) searchFilter=categories[f];
+                ImGui::PopStyleColor();
+            }
+            ImGui::Separator();
             if (!catalogLoaded) ImGui::TextDisabled("Loading the instrument catalog...");
-            else if (rows.empty()) ImGui::TextDisabled("No matching instruments. Try a symbol, company name, or exchange.");
+            else if (rows.empty()) ImGui::TextDisabled("No results for this search and filter.");
             else {
-                // Search is for symbol discovery only. Keep the existing
-                // dashboard feed but do not subscribe search-result rows.
-                ImGui::TextDisabled("%zu shown  ·  %zu matches",rows.size(),matchingCount);
-                ImGui::BeginChild("##search-results",ImVec2(0,-1),true);
-                if (ImGui::BeginTable("##market-table",6,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerH|
+                if (ImGui::BeginTable("##market-table",3,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerH|
                                        ImGuiTableFlags_ScrollY|ImGuiTableFlags_SizingStretchProp)) {
-                    ImGui::TableSetupColumn("INSTRUMENT",ImGuiTableColumnFlags_WidthStretch);
-                    ImGui::TableSetupColumn("EXCHANGE",ImGuiTableColumnFlags_WidthFixed,90);
-                    ImGui::TableSetupColumn("LAST",ImGuiTableColumnFlags_WidthFixed,130);
-                    ImGui::TableSetupColumn("CHANGE",ImGuiTableColumnFlags_WidthFixed,130);
-                    ImGui::TableSetupColumn("BID / ASK",ImGuiTableColumnFlags_WidthFixed,160);
-                    ImGui::TableSetupColumn("WATCHLIST",ImGuiTableColumnFlags_WidthFixed,90);
-                    ImGui::TableHeadersRow(); ImGuiListClipper clip; clip.Begin(static_cast<int>(rows.size()),38.0f);
+                    ImGui::TableSetupColumn("INSTRUMENT",ImGuiTableColumnFlags_WidthFixed,230);
+                    ImGui::TableSetupColumn("EXCHANGE",ImGuiTableColumnFlags_WidthFixed,85);
+                    ImGui::TableSetupColumn("WATCHLIST",ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableHeadersRow(); ImGuiListClipper clip; clip.Begin(static_cast<int>(rows.size()));
                     while(clip.Step()) {
                         for(int r=clip.DisplayStart;r<clip.DisplayEnd;++r) {
-                            const auto& instrument=instruments[rows[static_cast<std::size_t>(r)]]; const Quote q=quoteFor(rows[static_cast<std::size_t>(r)]);
-                            ImGui::PushID(static_cast<int>(rows[static_cast<std::size_t>(r)])); ImGui::TableNextRow(ImGuiTableRowFlags_None,36);
+                            const auto& instrument=instruments[rows[static_cast<std::size_t>(r)]];
+                            ImGui::PushID(static_cast<int>(rows[static_cast<std::size_t>(r)])); ImGui::TableNextRow(ImGuiTableRowFlags_None,40);
                             ImGui::TableSetColumnIndex(0);
-                            if(ImGui::Selectable((instrument.name+"  |  "+instrument.symbol).c_str(),false,ImGuiSelectableFlags_SpanAllColumns)) {
+                            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0f,(28.0f-ImGui::GetTextLineHeight())*.5f));
+                            if(ImGui::Selectable(instrument.symbol.c_str())) {
                                 selectedInstrument=instrument; chosen=true; done=true;
                             }
-                            ImGui::TableSetColumnIndex(1); ImGui::TextColored(ImVec4(.53f,.60f,.70f,1),"%s",instrument.exchange.c_str());
-                            ImGui::TableSetColumnIndex(2); if(q.valid)ImGui::Text("%.2f",q.last);else ImGui::TextDisabled("--");
-                            ImGui::TableSetColumnIndex(3); if(q.valid)ImGui::TextColored(q.change>=0?ImVec4(.24f,.78f,.55f,1):ImVec4(.96f,.35f,.40f,1),q.hasPreviousClose?"%+.2f%%":"%+.2f",q.hasPreviousClose?q.changePercent:q.change);else ImGui::TextDisabled("--");
-                            ImGui::TableSetColumnIndex(4); if(q.valid)ImGui::Text("%.2f / %.2f",q.bid,q.ask);else ImGui::TextDisabled("--");
-                            ImGui::TableSetColumnIndex(5);
+                            if(ImGui::IsItemHovered()) ImGui::SetTooltip("%s",instrument.name.c_str());
+                            ImGui::TableSetColumnIndex(1);
+                            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0f,(28.0f-ImGui::GetTextLineHeight())*.5f));
+                            ImGui::TextColored(ImVec4(.53f,.60f,.70f,1),"%s",instrument.exchange.c_str());
+                            ImGui::TableSetColumnIndex(2);
+                            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0f,(28.0f-ImGui::GetFrameHeight())*.5f));
                             const bool watched=std::find(watchlistKeys.begin(),watchlistKeys.end(),key(instrument))!=watchlistKeys.end();
-                            if(lightSmallButton(watched?"Added":"+"))toggleWatchlist(rows[static_cast<std::size_t>(r)]);
+                            ImGui::PushStyleColor(ImGuiCol_Button,watched?ImVec4(.10f,.30f,.23f,1):ImVec4(.34f,.12f,.17f,1));
+                            if(ImGui::Button(watched?"Added":"+ Add",ImVec2(72,ImGui::GetFrameHeight())))toggleWatchlist(rows[static_cast<std::size_t>(r)]);
+                            ImGui::PopStyleColor();
                             ImGui::PopID();
                         }
                     }
                     ImGui::EndTable();
                 }
-                ImGui::EndChild();
             }
+            ImGui::End();
+            ImGui::PopStyleVar(2);
         }
         }
         ImGui::EndChild(); ImGui::End();

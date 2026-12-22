@@ -28,6 +28,8 @@ struct ChartHeaderAction {
     bool closeWindowRequested = false;
     std::optional<LayoutPreset> layoutPreset;
     std::optional<bool> footprintEnabled;
+    std::optional<bool> clusterEnabled;
+    bool toggleTradingBuddy = false;
     Timeframe timeframe;
 };
 
@@ -41,6 +43,8 @@ public:
                                          const Instrument& active,
                                          const Timeframe& timeframe,
                                          bool footprintEnabled,
+                                         bool clusterEnabled,
+                                         bool tradingBuddyOpen,
                                          bool& showDOM,
                                          unsigned& newDOMWindows,
                                          bool& showTimeAndSales,

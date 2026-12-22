@@ -2320,7 +2320,7 @@ int main() {
     const char* redirect_uri = "https://trade.fyers.in/api-login/redirect-uri/index.html";
     const char* secret_key = "";
     const char* auth_code = "";
-    const char* access_token = "YOUR_ACCESS_TOKEN";
+    const char* access_token = "";
 
 
     // Create session

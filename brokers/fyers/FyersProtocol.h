@@ -212,11 +212,11 @@ struct SymbolRecord {
     std::string underlyingCode;
 };
 
-// Parses the headerless public.fyers.in NSE_CM.csv/NSE_FO.csv format. The
-// caller chooses the segment; option metadata is only present in NSE_FO.csv.
+// Parses a headerless FYERS symbol master. Pass "MCX" for MCX_COM.
 // Returns false when no usable row was found.
 [[nodiscard]] bool parseSymbolMasterCsv(std::string_view csv, bool foSegment,
-                                        std::vector<SymbolRecord>& out);
+                                        std::vector<SymbolRecord>& out,
+                                        std::string_view segmentExchange = {});
 
 // ---------------------------------------------------------------------------
 // Subscribe control frames (JSON text)

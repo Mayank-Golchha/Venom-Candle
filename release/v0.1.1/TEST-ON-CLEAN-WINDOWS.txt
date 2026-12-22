@@ -1,0 +1,17 @@
+VenomCandle v0.1.1 portable testing build
+=========================================
+
+This candidate fixes the missing Venom login-window icon and includes a public
+CA certificate bundle so TLS can be verified by libcurl and OpenSSL. It is a
+portable test candidate; this is not a clean-PC validation result.
+
+1. Extract the complete ZIP to a folder.
+2. Run VenomTerminal.exe from that folder. Check that the Venom window icon and
+   broker logos appear in the login window.
+3. Try signing in to Angel One. Check whether the SSL CA certificate error is
+   gone. You may also try Fyers.
+4. Do not send broker passwords, API keys, auth codes, refresh tokens, or access
+   tokens. Just report whether login succeeds or share the exact error text.
+
+Keep cacert.pem beside the executables. Do not move VenomTerminal.exe out of the
+extracted folder.

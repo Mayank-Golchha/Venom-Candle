@@ -75,6 +75,7 @@ struct ChartStyle {
     float minPriceLabelSpacing = 58.0f;
     float minTimeLabelSpacing = 96.0f;
     bool footprintEnabled = false;
+    bool clusterEnabled = false;
     bool footprintShowPoc = true;
     Color footprintPocColor{1.0f, 0.72f, 0.18f, 1.0f};
     std::uint32_t footprintMaxLevels = 10;

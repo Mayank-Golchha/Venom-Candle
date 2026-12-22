@@ -383,6 +383,8 @@ bool ReplayWindow::runFrame(double deltaSeconds)
     unsigned nDOM = 0, nTime = 0, nOptions = 0, nStraddle = 0, nVanna = 0, nHeatmap = 0, nFlow = 0;
     const auto headerAction = m_header.draw(layout, m_chart.instruments(), m_chart.indicatorRegistry(),
         m_chart.activeInstrument(), m_chart.config().timeframe, m_config.style.footprintEnabled,
+        m_config.style.clusterEnabled,
+        false,
         unusedDOM, nDOM, unusedTimeAndSales, nTime, false, unusedOptions, nOptions,
         unusedStraddle, nStraddle, unusedVanna, nVanna, unusedHeatmap, nHeatmap,
         unusedFlow, nFlow, m_frameRenderer->logoTexture(), m_chart.marketLoading(), m_chart.marketError(),
@@ -390,6 +392,9 @@ bool ReplayWindow::runFrame(double deltaSeconds)
     if (headerAction.closeWindowRequested) m_running = false;
     if (headerAction.footprintEnabled) {
         m_config.style.footprintEnabled = *headerAction.footprintEnabled;
+    }
+    if (headerAction.clusterEnabled) m_config.style.clusterEnabled = *headerAction.clusterEnabled;
+    if (headerAction.footprintEnabled || headerAction.clusterEnabled) {
         m_chart.setFootprintSettings(m_config.style.footprintMaxLevels,
             m_config.style.footprintMinLevelTicks, m_config.style.footprintMaxLevelTicks);
         m_chartRenderer.updateStyle(m_config.style);

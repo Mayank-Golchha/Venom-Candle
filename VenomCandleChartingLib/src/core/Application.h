@@ -33,6 +33,7 @@
 #include "ui/SettingsPanel.h"
 #include "ui/TimeframeToolbar.h"
 #include "ui/ChartHeaderBar.h"
+#include "ui/TradingBuddy.h"
 #include "ui/tools/TimeAndSalesWindow.h"
 #include "ui/tools/DOMWindow.h"
 #include "ui/tools/OptionsChainWindow.h"
@@ -201,6 +202,8 @@ private:
     bool m_hostChartCreated = false;
     std::uint64_t m_nextApiChartId = 1;
     bool m_showPineEditor = false;
+    bool m_showTradingBuddy = false;
+    TradingBuddy m_tradingBuddy;
     std::array<char, 128> m_pineScriptName{};
     std::array<char, 32768> m_pineSource{};
     std::string m_pineCompileMessage;

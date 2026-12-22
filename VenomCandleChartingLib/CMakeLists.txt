@@ -32,6 +32,7 @@ option(VENOMCANDLE_BUILD_ENGINE_API "Build the standalone VenomCandle Engine API
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Freetype REQUIRED)
 find_package(PNG REQUIRED)
+find_package(CURL REQUIRED)
 
 find_package(Vulkan QUIET)
 if(NOT Vulkan_FOUND)
@@ -260,6 +261,7 @@ add_executable(VenomCandle
     src/tools/builtin/ToggleTools.cpp
     src/ui/TimeframeToolbar.cpp
     src/ui/ChartHeaderBar.cpp
+    src/ui/TradingBuddy.cpp
     src/ui/tools/ToolsMenu.cpp
     src/ui/tools/TimeAndSalesWindow.cpp
     src/ui/LayoutPresetPicker.cpp
@@ -272,6 +274,7 @@ target_link_libraries(VenomCandle PRIVATE
     imgui
     SDL3::SDL3
     Vulkan::Vulkan)
+target_link_libraries(VenomCandle PRIVATE CURL::libcurl)
 if(VENOMCANDLE_BUILD_ENGINE_API)
     target_sources(VenomCandle PRIVATE src/core/DesktopHostBridge.cpp)
     target_link_libraries(VenomCandle PRIVATE Boost::json)

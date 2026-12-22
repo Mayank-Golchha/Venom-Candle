@@ -65,23 +65,6 @@ Indicators can be added as chart overlays or separate panes. The built-in menu c
 
 ![Venom Candle technical indicator list, including chart overlays and pane indicators](assets/indicators.png)
 
-## Tools menu
-
-Open **Tools** in the chart's top bar to switch the selected chart pane to a market tool. Use the **+** button beside a tool to open it in a separate window instead. A pane shows one tool at a time; tools in other panes can stay open. Options tools appear only when the selected broker supports options data.
-
-| Tool | What it shows |
-| --- | --- |
-| Chart | Returns the selected pane to its candlestick chart. |
-| DOM (Depth of Market) | A price ladder of available bids and asks, including displayed size and order counts when the data feed provides them. The current market price is highlighted. Some instruments or feeds do not provide market depth. |
-| Time & Sales | Recent trades with time, price, size, and an estimated buy/sell side. The side is inferred from quotes or the tick rule; it is not a broker-confirmed trade classification. |
-| Options Chain | Calls and puts organized by expiry and strike, with last price, open interest and its change, implied volatility, and option Greeks such as delta, gamma, theta, vega, and rho. |
-| Options Flow | Captures premium movement in subscribed option contracts and summarizes call/put premiums, net premium drift, and flow skew over time. It starts collecting when opened, does not backfill earlier trades, and its completeness depends on the broker feed. |
-| Option Heatmap | Compares option data across strikes and expiries using metrics such as gamma, delta, vega, vanna, charm, theta, rho, open interest, and implied volatility. |
-| Vanna / Charm Exposure | Estimates vanna and charm exposure by underlying and expiry. It offers dealer-sign and normalization choices, plus time-to-expiry weighting. The estimates use a Black–Scholes model with zero interest rates and dividends. |
-| Straddle / Strangle Chart | Charts the combined premium of a selected call-and-put pair over time. Choose the underlying, expiry, strike pair, and displayed price field. |
-
-Live results require a connected broker and the relevant market data. An empty panel can mean the broker has not supplied that data yet or does not support it for the selected instrument.
-
 ## Market dashboard and scanner
 
 The dashboard brings index and sector movement, stock-flow views, and scanner screens together. Scanner results and live panels depend on the connected broker and available market data.
@@ -90,15 +73,15 @@ The dashboard brings index and sector movement, stock-flow views, and scanner sc
 
 ## Broker support and integration status
 
-The broker login screen currently lists Angel One, Fyers, Zerodha, Dhan, and Groww. Angel One and Fyers have been tested. The remaining broker integrations are still in testing:
+The broker login screen currently lists Angel One, Fyers, Zerodha, Dhan, and Groww. Integration status differs by provider:
 
 | Broker | Status |
 | --- | --- |
-| Angel One | Tested. |
-| Fyers | Tested. |
-| Zerodha | Testing in progress. |
-| Dhan | Testing in progress. |
-| Groww | Testing in progress. |
+| Angel One | Integration testing completed. |
+| Fyers | Integration testing completed. |
+| Zerodha | Development and testing are in progress. |
+| Dhan | Development and testing are in progress. |
+| Groww | Development and testing are in progress. |
 
 The app's broker list does not imply that every adapter is production-ready. Data access and available features depend on each broker's API and account permissions.
 
@@ -123,16 +106,9 @@ Write and compile supported custom indicators, then add them to a chart. The scr
 
 ### For Windows users
 
-**Windows testing pre-release:** [Download VenomCandle v0.1.0](https://github.com/Mayank-Golchha/Venom-Candle/releases/tag/v0.1.0) for the installer, portable ZIP, source archive, and SHA256 checksums. The release is marked as a pre-release because validation on a clean Windows 10/11 machine is still pending. It has been exercised on the developer workstation; please use the included clean-Windows test guide and report issues.
+The easiest option for non-programmers is a **prebuilt Windows ZIP** attached to a GitHub Release. Extract the complete ZIP and run `VenomTerminal.exe` or the standalone demo included in that release.
 
-### Download and run without programming tools
-
-1. Open the [VenomCandle v0.1.0 release page](https://github.com/Mayank-Golchha/Venom-Candle/releases/tag/v0.1.0).
-2. Download either the [Windows installer](https://github.com/Mayank-Golchha/Venom-Candle/releases/download/v0.1.0/VenomCandle-Setup.exe) or the [portable ZIP](https://github.com/Mayank-Golchha/Venom-Candle/releases/download/v0.1.0/VenomCandle-0.1.0-win-x64-portable.zip). If you are on the release page, expand **Assets** if its file list is collapsed.
-3. For the installer, open `VenomCandle-Setup.exe` and follow the setup steps. Start the app from the Windows Start Menu by searching for **VenomCandle**.
-4. For the portable version, extract the entire ZIP to a folder, then run `VenomTerminal.exe` inside that folder. Keep the other files beside it.
-
-The repository's **Code → Download ZIP** option downloads source files for developers, not the ready-to-run Windows app. The `.exe` by itself is not a complete app. This v0.1.0 is a testing pre-release; report problems using the release test guide and do not share broker passwords, API keys, or tokens.
+This source checkout does not yet include a self-contained installer or release ZIP. The executable depends on its runtime DLLs and the adjacent configuration, font, shader, and other asset files, so sharing the `.exe` by itself will not make a portable app. Package those files together in a release archive.
 
 ### Try the standalone chart demo
 
@@ -189,7 +165,7 @@ Keep the UCRT64 terminal open while running the application so the required runt
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+This checkout does not currently include a project-level license file. Check with the project owner before reusing or redistributing the source code.
 
 ---
 

@@ -70,6 +70,7 @@ struct FyersConfig {
     std::string tbtFallbackUrl = "wss://rtsocket-api.fyers.in/versova";
     std::string cmMasterUrl = "https://public.fyers.in/sym_details/NSE_CM.csv";
     std::string foMasterUrl = "https://public.fyers.in/sym_details/NSE_FO.csv";
+    std::string mcxMasterUrl = "https://public.fyers.in/sym_details/MCX_COM.csv";
 
     std::string defaultExchange = "NSE";
 
@@ -141,6 +142,7 @@ public:
         return {"", "Reliance Industries", "NSE:RELIANCE-EQ", "NSE", false, false};
     }
     std::vector<vc::Instrument> chartInstruments() override;
+    std::vector<vc::Instrument> searchInstruments() override { (void)chartInstruments(); return instruments(); }
 
     // ---- MarketDataSource -------------------------------------------------
     void requestHistory(const vc::MarketHistoryRequest& request, HistoryCallback callback) override;

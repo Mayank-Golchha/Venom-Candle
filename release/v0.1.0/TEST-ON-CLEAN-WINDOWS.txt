@@ -1,0 +1,27 @@
+VenomCandle clean Windows check
+===============================
+
+Please use a Windows 10/11 x64 PC with no Python, Visual Studio, MSYS2, MinGW,
+CMake, Ninja, Git, or other developer tools installed. If this PC has those
+tools, it is still useful for a user test, but it does not count as clean-PC
+validation.
+
+1. Copy VenomCandle-Setup.exe and Test-VenomCandle.ps1 to that PC.
+2. Install VenomCandle-Setup.exe using the normal installer options. Leave
+   “Launch VenomCandle” checked at the end. Confirm the app opens and its chart
+   area renders normally; note any error or missing-content message.
+3. Close the app. Right-click Test-VenomCandle.ps1 and choose “Run with
+   PowerShell”. If Windows asks for permission to run this test script, choose
+   Run. The script uses only Windows PowerShell and the installed VenomCandle
+   files; it tests the server, Pine execution, and desktop-server bridge.
+4. When the script asks you to check the chart, confirm a VenomCandle window
+   appears with three demo candles. This also verifies the chart renderer can
+   start on this PC. Press Enter in the PowerShell window when done.
+5. Reply with the four PASS/FAIL messages and whether the candles appeared.
+   Include any error text. Do not send broker passwords, API keys, or tokens.
+
+The PowerShell test can also be started from a PowerShell window with:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-VenomCandle.ps1
+
+This is an explicit user-run test guide, not a claim that clean-machine testing
+has already passed.

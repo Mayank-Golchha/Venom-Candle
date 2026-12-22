@@ -156,6 +156,7 @@ public:
         return instrument;
     }
     std::vector<vc::Instrument> chartInstruments() override;
+    std::vector<vc::Instrument> searchInstruments() override { (void)chartInstruments(); return instruments(); }
 
     // ---- MarketDataSource -------------------------------------------------
     void requestHistory(const vc::MarketHistoryRequest& request,

@@ -159,6 +159,7 @@ public:
         return {"2885", "Reliance Industries", "RELIANCE", "NSE_EQ", false, false, 1.0};
     }
     std::vector<vc::Instrument> chartInstruments() override;
+    std::vector<vc::Instrument> searchInstruments() override { (void)chartInstruments(); return instruments(); }
 
     // ---- MarketDataSource -------------------------------------------------
     void requestHistory(const vc::MarketHistoryRequest& request,

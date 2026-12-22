@@ -31,7 +31,7 @@ void formatVolume(double value, char* output, std::size_t capacity, int signific
 void FootprintRenderer::draw(ImDrawList* draw, const Chart& chart,
                              const ChartLayout& layout, const ChartStyle& style) const
 {
-    if (!style.footprintEnabled || !draw || chart.series().empty()) return;
+    if ((!style.footprintEnabled && !style.clusterEnabled) || !draw || chart.series().empty()) return;
 
     draw->PushClipRect({static_cast<float>(layout.plot.x), static_cast<float>(layout.plot.y)},
                        {static_cast<float>(layout.plot.right()), static_cast<float>(layout.plot.bottom())}, true);
@@ -98,6 +98,25 @@ void FootprintRenderer::draw(ImDrawList* draw, const Chart& chart,
             }
             levels = &displayLevels;
         }
+        if (style.clusterEnabled) {
+            double peakDelta = 1.0;
+            if (levels) for (const auto& level : *levels) peakDelta = std::max(peakDelta, std::abs(level.delta()));
+            if (levels) for (const auto& level : *levels) {
+                const float top = static_cast<float>(chart.viewport().yForPrice(static_cast<double>(level.lastPriceTick + 1) * 0.01));
+                const float bottom = static_cast<float>(chart.viewport().yForPrice(static_cast<double>(level.firstPriceTick) * 0.01));
+                if (bottom <= top) continue;
+                const double delta = level.delta();
+                const float width = half * static_cast<float>(std::sqrt(std::abs(delta) / peakDelta));
+                const int alpha = static_cast<int>(35 + 210 * std::sqrt(std::abs(delta) / peakDelta));
+                const ImU32 color = delta >= 0 ? IM_COL32(40, 170, 120, alpha) : IM_COL32(220, 70, 65, alpha);
+                const float left = center + centerGap * 0.5f;
+                const float right = left + width;
+                draw->AddRectFilled({left, top}, {right, bottom}, color);
+                char text[24]; formatVolume(delta, text, sizeof(text));
+                draw->AddText({left + 5.0f, top + (bottom - top - ImGui::GetFontSize()) * 0.5f},
+                              IM_COL32_WHITE, text);
+            }
+        } else {
         double peak = 1.0;
         if (levels) for (const auto& level : *levels) peak = std::max(peak, std::max(level.buy, level.sell));
         std::size_t pocIndex = 0;
@@ -157,6 +176,7 @@ void FootprintRenderer::draw(ImDrawList* draw, const Chart& chart,
                 draw->AddRect({center - half, top}, {center + half, bottom},
                               toColor(style.footprintPocColor), 0.0f, 0, 2.0f);
         }
+        }
 
         // Keep the OHLC candle in the center gap, as in the reference chart.
         const float highY = static_cast<float>(chart.viewport().yForPrice(candle.high));
@@ -172,8 +192,9 @@ void FootprintRenderer::draw(ImDrawList* draw, const Chart& chart,
                             {center + centerGap * 0.5f, bodyBottom}, candleColor);
         const float candleTop = std::min(highY, lowY);
         const float candleBottom = std::max(highY, lowY);
-        draw->AddRect({center - half, candleTop}, {center + half, candleBottom},
-                      candleColor, 0.0f, 0, 1.0f);
+        if (!style.clusterEnabled)
+            draw->AddRect({center - half, candleTop}, {center + half, candleBottom},
+                          candleColor, 0.0f, 0, 1.0f);
     }
     draw->PopClipRect();
 }

@@ -667,7 +667,7 @@ std::optional<ResolutionChoice> chooseResolution(std::int64_t requestedSeconds) 
 // ---------------------------------------------------------------------------
 
 bool parseSymbolMasterCsv(std::string_view csv, bool foSegment,
-                          std::vector<SymbolRecord>& out) {
+                          std::vector<SymbolRecord>& out, std::string_view segmentExchange) {
     std::vector<std::string_view> fields;
     fields.reserve(24);
     bool parsedAny = false;
@@ -706,7 +706,8 @@ bool parseSymbolMasterCsv(std::string_view csv, bool foSegment,
         record.instrument.id.assign(token.data(), token.size());
         record.instrument.name.assign(description.data(), description.size());
         record.instrument.symbol = ticker;
-        record.instrument.exchange = option || future ? "NFO" : "NSE";
+        record.instrument.exchange = segmentExchange.empty()
+            ? (option || future ? "NFO" : "NSE") : std::string(segmentExchange);
         record.instrument.supportsOptions = option;
         record.instrument.isIndex = record.isIndex;
         record.instrument.contractMultiplier = lotSize > 0.0 ? lotSize : 1.0;

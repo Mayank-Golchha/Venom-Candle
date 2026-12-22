@@ -22,19 +22,20 @@ SetupIconFile={#PayloadDir}\assets\appImages\venom-candle.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\VenomTerminal.exe
+UninstallDisplayIcon={app}\assets\appImages\venom-candle.ico
 CloseApplications=yes
 RestartApplications=no
+UsePreviousTasks=no
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\VenomCandle"; Filename: "{app}\VenomTerminal.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\VenomCandle"; Filename: "{app}\VenomTerminal.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\VenomCandle"; Filename: "{app}\VenomTerminal.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\appImages\venom-candle.ico"
+Name: "{autodesktop}\VenomCandle"; Filename: "{app}\VenomTerminal.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\appImages\venom-candle.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\VenomTerminal.exe"; Description: "Launch VenomCandle"; Flags: postinstall nowait skipifsilent

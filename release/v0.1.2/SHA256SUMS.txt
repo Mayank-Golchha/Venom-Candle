@@ -1,0 +1,2 @@
+625c4d6e31849187148ee3e2d9d079e5a2a0bd18d432a663bd209a1e0c48c967 *VenomCandle-Setup.exe
+aa388bfe7cd4a84b929ceda48d80dfb27c9cb598d3cd53d7a0af6dd84c788502 *VenomCandle-0.1.2-win-x64-portable.zip

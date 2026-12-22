@@ -30,6 +30,12 @@ Workspace presets support one, two, three, four, or **up to five chart panels**.
 
 ![Five simultaneous stock charts in a Venom Candle multi-chart layout](assets/5_charts.png)
 
+### Layout tools
+
+The workspace brings chart layouts and trading tools together for quick access while analyzing markets.
+
+![Venom Candle workspace layout with tools](assets/5_layout_with_tools.png)
+
 ### Volume and time profiles
 
 Draw a fixed-range volume profile over a selected price and time range. The profile can show buy/sell delta, total volume, POC, VAH, and VAL. The Time Profile indicator adds a time-at-price view to the chart.

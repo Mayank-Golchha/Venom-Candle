@@ -64,6 +64,7 @@ void setSdlWindowIcon(SDL_Window* window, const std::filesystem::path& path)
 
 Window::Window(const WindowConfig& config)
 {
+    m_startMaximized = config.startMaximized;
     {
         std::lock_guard lock(g_sdlMutex);
         if (g_sdlWindowCount == 0 && !SDL_Init(SDL_INIT_VIDEO))
@@ -85,6 +86,10 @@ Window::Window(const WindowConfig& config)
         throw std::runtime_error("SDL_CreateWindow failed: " + error);
     }
     if (config.customTitleBar) SDL_SetWindowHitTest(m_window, customChromeHitTest, nullptr);
+    if (!config.startHidden && m_startMaximized) {
+        SDL_MaximizeWindow(m_window);
+        m_startMaximized = false;
+    }
 }
 
 Window::~Window()
@@ -124,7 +129,13 @@ void Window::setIcon(const std::filesystem::path& path)
 
 void Window::show()
 {
-    if (m_window != nullptr) SDL_ShowWindow(m_window);
+    if (m_window != nullptr) {
+        SDL_ShowWindow(m_window);
+        if (m_startMaximized) {
+            SDL_MaximizeWindow(m_window);
+            m_startMaximized = false;
+        }
+    }
 }
 
 } // namespace vc

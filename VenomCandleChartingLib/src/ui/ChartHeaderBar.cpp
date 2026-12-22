@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <cstdint>
 #include <cctype>
+#include <filesystem>
+#include "core/UserPaths.h"
 
 namespace vc {
 namespace {
@@ -129,6 +131,7 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
                                         const Timeframe& timeframe,
                                         bool footprintEnabled,
                                         bool clusterEnabled,
+                                        bool tpoEnabled,
                                         bool tradingBuddyOpen,
                                         bool& showDOM,
                                         unsigned& newDOMWindows,
@@ -168,6 +171,7 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.13f, 0.15f, 0.18f, 1.0f});
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{0.17f, 0.19f, 0.23f, 1.0f});
     if (ImGui::Begin("##chart_header", nullptr, flags)) {
+        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.12f);
         ImGui::SetCursorPosY((size.y - 28.0f) * 0.5f);
         ImGui::Image(static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(logo)), {28.0f, 28.0f});
         ImGui::SameLine(0.0f, 2.0f);
@@ -271,20 +275,27 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
             ImGui::EndPopup();
         }
         ImGui::SameLine(0.0f, 14.0f);
-        if (iconButton("##chart_style", 0, footprintEnabled || clusterEnabled)) ImGui::OpenPopup("##chart_types");
+        if (iconButton("##chart_style", 0, footprintEnabled || clusterEnabled || tpoEnabled)) ImGui::OpenPopup("##chart_types");
         const ImVec2 chartStyleButton = ImGui::GetItemRectMin();
         ImGui::SetNextWindowPos({chartStyleButton.x, ImGui::GetWindowPos().y + ImGui::GetWindowSize().y}, ImGuiCond_Appearing);
         if (ImGui::BeginPopup("##chart_types")) {
-            if (ImGui::MenuItem("Candles", nullptr, !footprintEnabled && !clusterEnabled)) {
-                action.footprintEnabled = false; action.clusterEnabled = false;
+            if (ImGui::MenuItem("Candles", nullptr, !footprintEnabled && !clusterEnabled && !tpoEnabled)) {
+                action.footprintEnabled = false; action.clusterEnabled = false; action.tpoEnabled = false;
             }
             if (ImGui::MenuItem("Footprint", nullptr, footprintEnabled)) {
                 action.footprintEnabled = true;
                 action.clusterEnabled = false;
+                action.tpoEnabled = false;
             }
             if (ImGui::MenuItem("Cluster chart", nullptr, clusterEnabled)) {
                 action.footprintEnabled = false;
                 action.clusterEnabled = true;
+                action.tpoEnabled = false;
+            }
+            if (ImGui::MenuItem("TPO candles", nullptr, tpoEnabled)) {
+                action.footprintEnabled = false;
+                action.clusterEnabled = false;
+                action.tpoEnabled = true;
             }
             ImGui::EndPopup();
         }
@@ -296,6 +307,29 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
         if (ImGui::BeginPopup("##indicator_menu")) {
             ImGui::TextDisabled("INDICATORS");
             ImGui::Separator();
+            if (ImGui::BeginMenu("Indicator templates")) {
+                ImGui::SetNextItemWidth(190);
+                ImGui::InputTextWithHint("##template-name", "Template name", m_templateName.data(), m_templateName.size());
+                const std::string name(m_templateName.data());
+                if (ImGui::MenuItem("Save current setup", nullptr, false, validIndicatorTemplateName(name)))
+                    action.saveIndicatorTemplate = name;
+                if (ImGui::BeginMenu("Load template")) {
+                    std::error_code ec;
+                    const auto dir = indicatorTemplateDirectory();
+                    if (std::filesystem::is_directory(dir, ec)) {
+                        for (const auto& file : std::filesystem::directory_iterator(dir, ec)) {
+                            if (file.path().extension() != ".vct") continue;
+                            const auto stem = file.path().stem().string();
+                            if (validIndicatorTemplateName(stem) && ImGui::MenuItem(stem.c_str())) action.loadIndicatorTemplate = stem;
+                        }
+                    }
+                    ImGui::EndMenu();
+                }
+                bool restore = indicatorAutoRestoreEnabled();
+                if (ImGui::MenuItem("Restore last setup on startup", nullptr, &restore)) action.indicatorAutoRestore = restore;
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
             if (indicators.all().empty()) ImGui::TextDisabled("No indicators registered");
             for (const auto& indicator : indicators.all()) {
                 const char* kind = indicator.kind == IndicatorKind::Overlay ? "Overlay" :
@@ -306,9 +340,7 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
             ImGui::EndPopup();
         }
         ImGui::SameLine(0.0f, 8.0f);
-        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.08f);
         if (ImGui::Button("Pine Editor")) action.openPineEditor = true;
-        ImGui::PopFont();
         if (showLayout) {
             ImGui::SameLine(0.0f, 2.0f);
             action.layoutPreset = m_layoutPicker.draw();
@@ -327,9 +359,7 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
         action.restoreChart = restoreChartRequested;
         if (showReplay) {
             ImGui::SameLine(0.0f, 8.0f);
-            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.08f);
             action.replayRequested = ImGui::Button("Replay");
-            ImGui::PopFont();
         }
         if (loading || !error.empty()) {
             ImGui::SameLine();
@@ -364,6 +394,7 @@ ChartHeaderAction ChartHeaderBar::draw(const ChartLayout& layout,
             ImGui::SameLine(0.0f, 3.0f);
             if (windowControlButton("##close", "Close", 2)) action.closeWindowRequested = true;
         }
+        ImGui::PopFont();
     }
     ImGui::End();
     ImGui::PopStyleColor(5);

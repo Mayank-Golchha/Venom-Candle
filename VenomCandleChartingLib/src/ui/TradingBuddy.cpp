@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -16,6 +17,7 @@
 #include <utility>
 
 #include "pine/compiler.hpp"
+#include "pine/engine.hpp"
 
 namespace vc {
 namespace {
@@ -230,6 +232,33 @@ struct AgentOutcome {
     std::optional<TradingBuddy::GeneratedIndicator> indicator;
 };
 
+// Some errors are only reported when the Pine engine executes the program.
+// Exercise both bullish and bearish bars before installing an AI indicator.
+std::string validatePineExecution(const std::shared_ptr<pine::Program>& program)
+{
+    std::vector<pine::Bar> bars;
+    bars.reserve(512);
+    double previous = 100.0;
+    for (int i = 0; i < 512; ++i) {
+        pine::Bar bar;
+        bar.open = previous;
+        bar.close = 100.0 + std::sin(i * 0.31) * 3.0 + i * 0.01;
+        bar.high = std::max(bar.open, bar.close) + 0.4;
+        bar.low = std::min(bar.open, bar.close) - 0.4;
+        bar.volume = 1000.0 + i * 3.0;
+        bar.time = 1'704'067'200LL + static_cast<std::int64_t>(i) * 3600;
+        bar.setOrderFlow(bar.volume * 0.6, bar.volume * 0.4);
+        bars.push_back(bar);
+        previous = bar.close;
+    }
+    pine::Engine engine(program);
+    engine.run(bars);
+    if (!engine.hasErrors()) return {};
+    std::ostringstream diagnostics;
+    engine.diagnostics().print(diagnostics);
+    return diagnostics.str().empty() ? "Pine runtime validation failed." : diagnostics.str();
+}
+
 AgentOutcome handleBuddyRequest(const std::string& provider, const std::string& model,
                                 const std::string& baseUrl, const std::string& apiKey,
                                 const std::vector<BuddyMessage>& history,
@@ -270,12 +299,15 @@ AgentOutcome handleBuddyRequest(const std::string& provider, const std::string& 
         "Use //@version=6 and indicator(\"Name\", overlay=true|false); do not use strategy(), imports, or unsupported TradingView-only APIs. "
         "The compiler supports numeric/string/bool expressions, assignments, functions, if/else, loops, ternary expressions, tuples, series history such as close[1], and persistent var. "
         "Available chart series: open, high, low, close, volume, hl2, hlc3, ohlc4, time, bar_index, buy_volume, sell_volume, delta, delta_percent. "
+        "time is a series value in this engine. Never call time() or time(...). Use time directly for timestamps. "
         "Supported namespaces include ta.sma, ta.ema, ta.rma, ta.wma, ta.rsi, ta.atr, ta.macd, ta.bb, ta.stoch, ta.cci, ta.dmi, ta.supertrend, ta.vwap, ta.crossover, ta.crossunder, ta.highest, ta.lowest, ta.change, ta.roc; math.*; input.*; color.*; and plot, hline, bgcolor, plotshape, alertcondition. "
         "Pine drawing objects are represented by the engine but may not render as chart drawings. Prefer plots and supported built-ins. Keep the script concise and use only signatures supported by standard Pine v5/v6 conventions. "
         "For order-flow indicators, use buy_volume, sell_volume, delta, and delta_percent. Always include at least one plot or hline so the indicator has visible output.";
     std::string retryContext = modifyingCurrent
         ? "Modify the existing indicator below to satisfy the user's latest request. Preserve its title exactly and keep any existing behavior the user did not ask to change.\n\nExisting indicator title: " + currentIndicator->name + "\nExisting complete Pine source:\n" + currentIndicator->source + "\n\nLatest user request:\n" + userRequest
         : "Create a new, separate indicator for the user's request. Do not overwrite the previously created indicator.\n\nUser request:\n" + userRequest;
+    const std::string initialContext = retryContext;
+    std::string lastFailure;
     for (int attempt = 0; attempt < 3; ++attempt) {
         const std::vector<BuddyMessage> generationMessages{
             {"system", pineInstructions}, {"user", retryContext}};
@@ -285,19 +317,27 @@ AgentOutcome handleBuddyRequest(const std::string& provider, const std::string& 
         if (modifyingCurrent) source = keepPineIndicatorName(std::move(source), currentIndicator->name);
         const std::string name = pineScriptName(source);
         pine::CompileResult compiled;
-        try { compiled = pine::compile(source, name); }
-        catch (const std::exception& error) {
-            retryContext += "\n\nThe previous code caused a compiler exception: " + std::string(error.what()) + "\nReturn corrected complete code only.";
-            continue;
+        std::string failure;
+        try {
+            compiled = pine::compile(source, name);
+            if (compiled.ok()) failure = validatePineExecution(compiled.program);
+            else {
+                std::ostringstream diagnostics;
+                compiled.diagnostics.print(diagnostics);
+                failure = diagnostics.str().empty() ? "Compilation failed." : diagnostics.str();
+            }
         }
-        if (compiled.ok())
+        catch (const std::exception& error) {
+            failure = "Compiler or execution exception: " + std::string(error.what());
+        }
+        catch (...) { failure = "Unknown compiler or execution exception."; }
+        if (compiled.ok() && failure.empty())
             return {"", TradingBuddy::GeneratedIndicator{name, source,
                 modifyingCurrent ? currentIndicator->name : std::string{}, std::move(compiled.program)}};
-        std::ostringstream diagnostics;
-        compiled.diagnostics.print(diagnostics);
-        retryContext += "\n\nThe previous code did not compile. Fix every compiler diagnostic below and return the full corrected script only:\n" + diagnostics.str() + "\nPrevious code:\n" + source;
+        lastFailure = failure;
+        retryContext = initialContext + "\n\nThe previous script failed compilation or execution. Fix every diagnostic below. Return the full corrected script only.\n" + failure + "\nPrevious code:\n" + source;
     }
-    return {"I couldn’t produce a working indicator for that request. Please try describing the calculation or plot more specifically.", std::nullopt};
+    return {"ERROR: The indicator still failed validation after 3 attempts. It was not added.\n" + lastFailure, std::nullopt};
 }
 }
 

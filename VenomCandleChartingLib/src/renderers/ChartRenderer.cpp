@@ -17,6 +17,10 @@ void ChartRenderer::initialize(VulkanContext& context,
 
 void ChartRenderer::drawFootprint(const Chart& chart, const ChartLayout& layout)
 {
+    if (m_style.tpoEnabled) {
+        m_tpo.draw(ImGui::GetBackgroundDrawList(), chart, layout);
+        return;
+    }
     m_footprint.draw(ImGui::GetBackgroundDrawList(), chart, layout, m_style);
 }
 

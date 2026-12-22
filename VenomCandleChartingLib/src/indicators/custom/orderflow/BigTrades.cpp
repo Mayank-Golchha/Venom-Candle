@@ -124,7 +124,7 @@ BigTrades::BigTrades(std::filesystem::path stateDirectory)
     addDoubleParam("Manual threshold", &m_manualThreshold, 0.0, 1e12, "%.2f");
     addFloatParam("Automatic percentile", &m_percentile, 50.0f, 99.9f, "%.1f%%");
     addIntParam("Rolling sample count", &m_sampleCount, 20, 100000);
-    addIntParam("Minimum intensity (0 low, 1 medium, 2 strong)", &m_minIntensity, 0, 2);
+    addIntChoiceParam("Minimum intensity", &m_minIntensity, {"Low", "Medium", "Strong"});
     addDoubleParam("Minimum size", &m_minimumSize, 0.0, 1e12, "%.2f");
     addDoubleParam("Maximum size (0 = unlimited)", &m_maximumSize, 0.0, 1e12, "%.2f");
     addBoolParam("Use notional instead of quantity", &m_useNotional);

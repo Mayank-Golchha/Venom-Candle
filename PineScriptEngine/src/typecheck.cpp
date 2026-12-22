@@ -794,6 +794,11 @@ private:
                                  expr.loc);
         }
 
+        if (path == "time") {
+            report(expr.loc, "'time' is a series value, not a function; use time directly");
+            return makeUnknown();
+        }
+
         if (callee.kind == ExprKind::Member) {
             Type receiver = checkExpr(*callee.children[0]);
             const std::string& method = callee.text;

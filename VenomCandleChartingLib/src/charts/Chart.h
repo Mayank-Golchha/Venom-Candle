@@ -35,6 +35,7 @@
 #include "data/TimeAndSalesBuffer.h"
 #include "data/OptionFlowAnalytics.h"
 #include "data/Tick.h"
+#include "data/TpoMinuteStore.h"
 #include "data/TickClassifier.h"
 #include "indicators/api/AnnotationIndicator.h"
 #include "indicators/api/IndicatorEngine.h"
@@ -75,6 +76,9 @@ public:
     [[nodiscard]] const MarketDataEngine* marketDataEngine() const noexcept { return m_marketDataEngine; }
     void loadHistoricalCandles(std::span<const Candle> candles);
     void loadHistoricalTicks(std::span<const Tick> ticks);
+    void setTpoEnabled(bool enabled);
+    [[nodiscard]] std::shared_ptr<TpoMinuteStore> tpoMinuteStore() const noexcept
+    { return m_tpoStore->load(std::memory_order_acquire); }
     // Replace full timestamped Greeks history or merge partial values at one timestamp.
     void setOptionGreeks(std::span<const OptionGreeks> values) { m_optionGreeks.replace(values); }
     void updateOptionGreeks(const OptionGreeks& values) { m_optionGreeks.update(values); }
@@ -262,6 +266,8 @@ public:
     IndicatorRegistry& indicatorRegistry() noexcept { return m_indicatorRegistry; }
     [[nodiscard]] const IndicatorRegistry& indicatorRegistry() const noexcept { return m_indicatorRegistry; }
     bool addRegisteredIndicator(std::string_view name);
+    bool saveIndicatorTemplate(const std::filesystem::path& path) const;
+    bool loadIndicatorTemplate(const std::filesystem::path& path);
 
     // Switch timeframe: clears all candle data, resets the builder.
     // The caller is responsible for re-seeding history afterwards.
@@ -300,6 +306,12 @@ private:
     bool syncAggregationCandles();
     bool applyMarketUpdates();
     struct MarketSwitchState;
+    using TpoStoreSlot = std::atomic<std::shared_ptr<TpoMinuteStore>>;
+    std::shared_ptr<TpoStoreSlot> m_tpoStore = std::make_shared<TpoStoreSlot>();
+    std::uint64_t m_tpoGeneration = 0;
+    std::string m_tpoSymbol;
+    Timeframe m_tpoTimeframe;
+    MarketDataSource* m_tpoSource = nullptr;
     ChartConfig          m_config;
     std::shared_ptr<FootprintMap> m_footprints = std::make_shared<FootprintMap>();
     mutable std::mutex m_indicatorTickMutex;

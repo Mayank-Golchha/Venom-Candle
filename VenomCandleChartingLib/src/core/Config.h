@@ -27,6 +27,7 @@ struct WindowConfig {
     bool vsync = true;
     bool highPixelDensity = true;
     bool startHidden = false;
+    bool startMaximized = true;
     bool customTitleBar = false;
 };
 
@@ -76,6 +77,7 @@ struct ChartStyle {
     float minTimeLabelSpacing = 96.0f;
     bool footprintEnabled = false;
     bool clusterEnabled = false;
+    bool tpoEnabled = false;
     bool footprintShowPoc = true;
     Color footprintPocColor{1.0f, 0.72f, 0.18f, 1.0f};
     std::uint32_t footprintMaxLevels = 10;

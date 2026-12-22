@@ -135,8 +135,18 @@ bool SettingsPanel::drawCandleTab(ChartStyle& style)
     bool changed = false;
 
     sectionHeader("Candle Geometry");
-    changed |= ImGui::Checkbox("Footprint chart", &style.footprintEnabled);
-    changed |= ImGui::Checkbox("Cluster chart", &style.clusterEnabled);
+    if (ImGui::Checkbox("Footprint chart", &style.footprintEnabled)) {
+        changed = true;
+        if (style.footprintEnabled) style.clusterEnabled = style.tpoEnabled = false;
+    }
+    if (ImGui::Checkbox("Cluster chart", &style.clusterEnabled)) {
+        changed = true;
+        if (style.clusterEnabled) style.footprintEnabled = style.tpoEnabled = false;
+    }
+    if (ImGui::Checkbox("TPO candles", &style.tpoEnabled)) {
+        changed = true;
+        if (style.tpoEnabled) style.footprintEnabled = style.clusterEnabled = false;
+    }
     sectionHeader("Footprint");
     changed |= ImGui::Checkbox("Highlight POC level", &style.footprintShowPoc);
     changed |= colorEdit("POC border color", style.footprintPocColor);

@@ -12,6 +12,7 @@
 #include "renderers/GridRenderer.h"
 #include "renderers/candles/CandlestickRenderer.h"
 #include "renderers/footprint/FootprintRenderer.h"
+#include "renderers/tpo/TpoRenderer.h"
 
 namespace vc {
 
@@ -45,6 +46,7 @@ private:
     GridRenderer m_grid;
     CandlestickRenderer m_candles;
     FootprintRenderer m_footprint;
+    TpoRenderer m_tpo;
     ChartStyle m_style;
 };
 

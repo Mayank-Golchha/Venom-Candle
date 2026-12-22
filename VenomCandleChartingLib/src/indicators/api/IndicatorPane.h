@@ -48,6 +48,13 @@ public:
 
     // Remove one indicator. The pane itself is left in place (possibly empty).
     void removeIndicator(std::size_t index);
+    std::unique_ptr<PaneIndicator> takeIndicator(std::size_t index) {
+        if (index >= m_indicators.size()) return {};
+        auto result = std::move(m_indicators[index]);
+        m_indicators.erase(m_indicators.begin() + static_cast<std::ptrdiff_t>(index));
+        return result;
+    }
+    void appendIndicator(std::unique_ptr<PaneIndicator> indicator) { m_indicators.push_back(std::move(indicator)); }
 
     [[nodiscard]] bool empty() const noexcept { return m_indicators.empty(); }
 

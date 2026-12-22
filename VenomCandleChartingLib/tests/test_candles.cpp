@@ -10,6 +10,8 @@
 #include "data/CandleBuilder.h"
 #include "data/CandleSeries.h"
 #include "data/Timeframe.h"
+#include "data/TpoProfile.h"
+#include "data/TpoMinuteStore.h"
 #include "utils/Math.h"
 
 namespace {
@@ -313,6 +315,44 @@ void testNiceSteps()
     CHECK(vc::niceIndexStep(12.0) == 20);
 }
 
+void testTpoProfile()
+{
+    constexpr TimestampNs minute = 60'000'000'000LL;
+    const vc::Candle parent{0, 100, 102, 100, 101, 0};
+    const std::vector<vc::Candle> minutes{
+        {0, 100, 101, 100, 101, 0},
+        {minute, 101, 102, 101, 102, 0},
+        {2 * minute, 101, 101, 101, 101, 0}};
+    const auto profile = vc::makeTpoProfile(parent, minutes, 1);
+    CHECK(profile.rows.size() == 3);
+    CHECK(profile.rows[0] == "A");
+    CHECK(profile.rows[1] == "ABC");
+    CHECK(profile.rows[2] == "B");
+    CHECK(profile.poc == 1);
+    CHECK(profile.valueLow == 0 || profile.valueLow == 1);
+    CHECK(profile.valueHigh == 1 || profile.valueHigh == 2);
+    vc::TpoMinuteStore store;
+    store.mergeHistory(minutes);
+    const auto initial = store.changesSince(0);
+    CHECK(initial.all);
+    store.addTick({3 * minute + 1, 103, 1});
+    const auto changes = store.changesSince(initial.revision);
+    CHECK(!changes.all && changes.minutes.size() == 1);
+    CHECK(store.range(0, 4 * minute).size() == 4);
+    CHECK(vc::tpoBracketSeconds(vc::Timeframe::minutes(15)) == 60);
+    CHECK(vc::tpoBracketSeconds(vc::Timeframe::hours(1)) == 60);
+    CHECK(vc::tpoBracketSeconds(vc::Timeframe::days(1)) == 1800);
+    CHECK(vc::tpoBracketSeconds(vc::Timeframe::days(7)) == 86400);
+    const auto halfHour = vc::makeTpoProfile(parent, minutes, 1, 1800);
+    CHECK(halfHour.rows[0] == "A");
+    CHECK(halfHour.rows[1] == "A");
+    CHECK(halfHour.rows[2] == "A");
+    std::vector<vc::Candle> days;
+    for (int d = 0; d < 5; ++d) days.push_back({d * 86400LL * 1'000'000'000LL, 100, 102, 100, 101, 0});
+    const auto week = vc::makeTpoProfile(parent, days, 1, 86400);
+    CHECK(week.rows[1] == "ABCDE");
+}
+
 } // namespace
 
 int main()
@@ -323,6 +363,7 @@ int main()
     testChartPipeline();
     testViewport();
     testNiceSteps();
+    testTpoProfile();
 
     if (g_failures == 0) {
         std::printf("All %d checks passed.\n", g_checks);

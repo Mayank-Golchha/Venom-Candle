@@ -454,6 +454,14 @@ PINE_TEST(Runtime, UndefinedIdentifierToleratedWhenNotStrict) {
     CHECK(na(*f.engine, "x"));
 }
 
+PINE_TEST(Compiler, TimeSeriesCannotBeCalled) {
+    auto result = compile("//@version=6\nindicator(\"Test\")\nx = time(\"D\")\n", "time.pine");
+    CHECK_FALSE(result.ok());
+    CHECK(result.diagnostics.hasErrors());
+    auto valid = compile("//@version=6\nindicator(\"Test\")\nx = time\nplot(x)\n", "time.pine");
+    CHECK(valid.ok());
+}
+
 PINE_TEST(Compiler, ReadsVersionAnnotation) {
     auto result = compile("//@version=6\nx = 1\n", "versioned.pine");
     CHECK(result.ok());

@@ -273,6 +273,7 @@ AppConfig loadConfig(const std::filesystem::path& path)
     assignNumber(ini, "style", "minTimeLabelSpacing", config.style.minTimeLabelSpacing, 30.0f, 500.0f);
     assignBool(ini, "style", "footprintEnabled", config.style.footprintEnabled);
     assignBool(ini, "style", "clusterEnabled", config.style.clusterEnabled);
+    assignBool(ini, "style", "tpoEnabled", config.style.tpoEnabled);
     assignBool(ini, "style", "footprintShowPoc", config.style.footprintShowPoc);
     assignColor(ini, "style", "footprintPocColor", config.style.footprintPocColor);
     assignNumber(ini, "style", "footprintMaxLevels", config.style.footprintMaxLevels, std::uint32_t{1}, std::uint32_t{12});
@@ -379,6 +380,7 @@ void saveConfig(const std::filesystem::path& path, const AppConfig& cfg)
     out << "minTimeLabelSpacing  = " << cfg.style.minTimeLabelSpacing  << "\n\n";
     out << "footprintEnabled       = " << (cfg.style.footprintEnabled ? "true" : "false") << "\n";
     out << "clusterEnabled         = " << (cfg.style.clusterEnabled ? "true" : "false") << "\n";
+    out << "tpoEnabled             = " << (cfg.style.tpoEnabled ? "true" : "false") << "\n";
     out << "footprintShowPoc       = " << (cfg.style.footprintShowPoc ? "true" : "false") << "\n";
     out << "footprintPocColor      = " << colorToHex(cfg.style.footprintPocColor) << "\n";
     out << "footprintMaxLevels     = " << cfg.style.footprintMaxLevels << "\n";

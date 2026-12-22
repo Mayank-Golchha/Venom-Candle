@@ -33,6 +33,7 @@ public:
 
 private:
     SDL_Window* m_window = nullptr;
+    bool m_startMaximized = false;
 };
 
 } // namespace vc

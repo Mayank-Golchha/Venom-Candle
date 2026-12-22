@@ -221,12 +221,16 @@ LegendAction IndicatorLegend::draw(Chart& chart, const ChartLayout& layout)
         const float popX = panelX + panelW + 6.0f;
         const float popY = panelY + static_cast<float>(row) * kRowH;
 
-        ImGui::SetNextWindowSize({290.0f, 0.0f}, ImGuiCond_Appearing);
-        ImGui::SetNextWindowPos({popX, popY}, ImGuiCond_Appearing);
+        const bool compact = ind->name() == "Big Trades";
+        const float settingsWidth = compact ? 440.0f : 480.0f;
+        ImGui::SetNextWindowSize({settingsWidth, 0.0f}, ImGuiCond_Appearing);
+        const auto* viewport = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos({std::clamp(popX, viewport->WorkPos.x,
+            std::max(viewport->WorkPos.x, viewport->WorkPos.x + viewport->WorkSize.x - settingsWidth)), popY}, ImGuiCond_Appearing);
         ImGui::SetNextWindowBgAlpha(0.96f);
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.0f, 10.0f});
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,   { 8.0f,  6.0f});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.0f, compact ? 8.0f : 10.0f});
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,   { 8.0f, compact ? 4.0f : 6.0f});
 
         bool open = true;
         const ImGuiWindowFlags kPopFlags =
@@ -329,8 +333,8 @@ LegendAction IndicatorLegend::draw(Chart& chart, const ChartLayout& layout)
                         .indicators()[static_cast<std::size_t>(m_openPaneIndicatorIdx)];
         const auto& paneRect = layout.panes[static_cast<std::size_t>(m_openPaneIdx)].plot;
         const std::string winId = "##pane_settings_" + std::to_string(m_openPaneIdx) + "_" + std::to_string(m_openPaneIndicatorIdx);
-        ImGui::SetNextWindowSize({290.0f, 0.0f}, ImGuiCond_Appearing);
-        ImGui::SetNextWindowPos({static_cast<float>(paneRect.x + paneRect.w) - 296.0f,
+        ImGui::SetNextWindowSize({480.0f, 0.0f}, ImGuiCond_Appearing);
+        ImGui::SetNextWindowPos({static_cast<float>(paneRect.x + paneRect.w) - 486.0f,
                                  static_cast<float>(paneRect.y) + 24.0f}, ImGuiCond_Appearing);
         bool open = true;
         if (ImGui::Begin(winId.c_str(), &open, ImGuiWindowFlags_NoTitleBar |

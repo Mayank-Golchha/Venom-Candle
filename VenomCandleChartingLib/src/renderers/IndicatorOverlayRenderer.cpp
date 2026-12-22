@@ -1027,7 +1027,18 @@ void IndicatorOverlayRenderer::drawPanes(ImDrawList* dl,
                             toImU32(style.grid, 0.5f), 1.0f);
             }
             char label[32];
-            std::snprintf(label, sizeof(label), "%.4g", value);
+            const double magnitude = std::abs(value);
+            if (magnitude >= 1'000.0) {
+                const double scale = magnitude >= 1'000'000'000.0 ? 1'000'000'000.0 :
+                    magnitude >= 1'000'000.0 ? 1'000'000.0 : 1'000.0;
+                const char* suffix = scale == 1'000.0 ? "K" : scale == 1'000'000.0 ? "M" : "B";
+                char number[24];
+                std::snprintf(number, sizeof(number), "%.2f", value / scale);
+                std::string compact(number);
+                while (!compact.empty() && compact.back() == '0') compact.pop_back();
+                if (!compact.empty() && compact.back() == '.') compact.pop_back();
+                std::snprintf(label, sizeof(label), "%s%s", compact.c_str(), suffix);
+            } else std::snprintf(label, sizeof(label), "%.4g", value);
             const float labelY = std::clamp(y - 7.0f, plotY, plotY + std::max(0.0f, plotH - 14.0f));
             dl->AddText({axisX + 5.0f, labelY},
                         toImU32(style.axisText, 0.9f), label);

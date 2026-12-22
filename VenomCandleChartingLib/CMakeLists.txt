@@ -212,6 +212,7 @@ endif()
 add_executable(VenomCandle
     src/main.cpp
     src/core/Application.cpp
+    src/charts/ChartIndicatorTemplates.cpp
     src/core/ReplayWindow.cpp
     src/platform/Window.cpp
     src/graphics/VulkanContext.cpp
@@ -223,6 +224,7 @@ add_executable(VenomCandle
     src/renderers/GridRenderer.cpp
     src/renderers/candles/CandlestickRenderer.cpp
     src/renderers/footprint/FootprintRenderer.cpp
+    src/renderers/tpo/TpoRenderer.cpp
     src/renderers/IndicatorOverlayRenderer.cpp
     src/renderers/OptionsGraphRenderer.cpp
     src/ui/tools/OptionsChainWindow.cpp

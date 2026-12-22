@@ -116,6 +116,7 @@ Application::Application(AppConfig config, std::filesystem::path assetRoot)
 
 Application::~Application()
 {
+    if (m_chart) m_chart->saveIndicatorTemplate(indicatorTemplateDirectory() / "last-session.vct");
 #if defined(VC_ENABLE_ENGINE_HOST_BRIDGE)
     stopHostLiveSubscriptions();
     if (m_hostBridge) m_hostBridge->stop();
@@ -244,6 +245,8 @@ void Application::ensurePriceChartRenderer(Chart& chart)
     auto& macdPane = chart.createPane("MACD");
     macdPane.addIndicator<MACD>(12, 26, 9);
     macdPane.heightPixels = 120.0f;
+    if (indicatorAutoRestoreEnabled())
+        chart.loadIndicatorTemplate(indicatorTemplateDirectory() / "last-session.vct");
     auto renderer = std::make_unique<ChartRenderer>();
     renderer->initialize(*m_vulkan, m_swapchain->format(), m_config.render,
                          m_config.style, m_assetRoot / "shaders");
@@ -869,6 +872,9 @@ bool Application::initialize()
         macdPane.addIndicator<MACD>(12, 26, 9);
         macdPane.heightPixels = 120.0f;
 
+        if (indicatorAutoRestoreEnabled())
+            m_chart->loadIndicatorTemplate(indicatorTemplateDirectory() / "last-session.vct");
+
         // Initial compute.
         m_chart->updateIndicators();
         m_chart->commitIndicators();
@@ -1164,6 +1170,7 @@ bool Application::runFrame(double deltaSeconds)
             }
             Chart* chart = m_charts.find(configuredPanels[i].chartId);
             if (!chart) continue;
+            chart->setTpoEnabled(m_config.style.tpoEnabled);
             auto& renderer = *m_chartRenderers.at(chart);
             renderer.prepare(*chart, panelLayouts[i]);
             renderer.record(m_frameRenderer->commandBuffer(), *chart, panelLayouts[i], m_frameRenderer->frameIndex());
@@ -1270,6 +1277,7 @@ bool Application::runFrame(double deltaSeconds)
             m_activeChart->activeInstrument(), m_activeChart->config().timeframe,
             m_config.style.footprintEnabled,
             m_config.style.clusterEnabled,
+            m_config.style.tpoEnabled,
             m_showTradingBuddy,
             showDOMHere, m_newDOMWindows,
             showTimeAndSalesHere, m_newTimeAndSalesWindows,
@@ -1312,9 +1320,9 @@ bool Application::runFrame(double deltaSeconds)
                     }
                 }
                 if (pineProgramUsesOverlay(*generated->program))
-                    m_activeChart->addOverlay<PineScriptOverlayIndicator>(generated->program, name);
+                    m_activeChart->addOverlay<PineScriptOverlayIndicator>(generated->program, name).setTemplateScript(generated->source);
                 else
-                    findOrCreatePane(*m_activeChart, name).addIndicator<PineScriptPaneIndicator>(generated->program, name);
+                    findOrCreatePane(*m_activeChart, name).addIndicator<PineScriptPaneIndicator>(generated->program, name).setTemplateScript(generated->source);
                 m_activeChart->updateIndicators();
                 m_activeChart->commitIndicators();
                 m_tradingBuddy.indicatorAdded(std::move(*generated));
@@ -1411,10 +1419,10 @@ bool Application::runFrame(double deltaSeconds)
                     }
                     if (pineProgramUsesOverlay(*m_pineCompiledProgram)) {
                         m_activeChart->addOverlay<PineScriptOverlayIndicator>(m_pineCompiledProgram,
-                                                                             paneName);
+                                                                             paneName).setTemplateScript(m_pineSource.data());
                     } else {
                         findOrCreatePane(*m_activeChart, paneName)
-                            .addIndicator<PineScriptPaneIndicator>(m_pineCompiledProgram, paneName);
+                            .addIndicator<PineScriptPaneIndicator>(m_pineCompiledProgram, paneName).setTemplateScript(m_pineSource.data());
                     }
                     m_activeChart->updateIndicators();
                     m_activeChart->commitIndicators();
@@ -1504,7 +1512,8 @@ bool Application::runFrame(double deltaSeconds)
             m_config.style.footprintEnabled = *headerAction.footprintEnabled;
         }
         if (headerAction.clusterEnabled) m_config.style.clusterEnabled = *headerAction.clusterEnabled;
-        if (headerAction.footprintEnabled || headerAction.clusterEnabled) {
+        if (headerAction.tpoEnabled) m_config.style.tpoEnabled = *headerAction.tpoEnabled;
+        if (headerAction.footprintEnabled || headerAction.clusterEnabled || headerAction.tpoEnabled) {
             m_activeChart->setFootprintSettings(m_config.style.footprintMaxLevels,
                 m_config.style.footprintMinLevelTicks, m_config.style.footprintMaxLevelTicks);
             for (auto& [chart, renderer] : m_chartRenderers) { (void)chart; renderer->updateStyle(m_config.style); }
@@ -1513,6 +1522,18 @@ bool Application::runFrame(double deltaSeconds)
             log::info("Application received FX selection: '%s'", headerAction.indicatorName->c_str());
             if (!m_activeChart->addRegisteredIndicator(*headerAction.indicatorName))
                 log::warn("Indicator selection was not registered: %s", headerAction.indicatorName->c_str());
+        }
+        if (headerAction.indicatorAutoRestore) setIndicatorAutoRestore(*headerAction.indicatorAutoRestore);
+        if (headerAction.saveIndicatorTemplate) {
+            const auto& name = *headerAction.saveIndicatorTemplate;
+            if (validIndicatorTemplateName(name) && !m_activeChart->saveIndicatorTemplate(indicatorTemplateDirectory() / (name + ".vct")))
+                log::warn("Could not save indicator template");
+        }
+        if (headerAction.loadIndicatorTemplate) {
+            const auto& name = *headerAction.loadIndicatorTemplate;
+            if (validIndicatorTemplateName(name)) m_activeChart->commitIndicators();
+            if (validIndicatorTemplateName(name) && !m_activeChart->loadIndicatorTemplate(indicatorTemplateDirectory() / (name + ".vct")))
+                log::warn("Could not load indicator template");
         }
         if (headerAction.instrument && m_activeChart->marketDataSource()) {
             log::info("Changing symbol on panel '%s': %s -> %s",

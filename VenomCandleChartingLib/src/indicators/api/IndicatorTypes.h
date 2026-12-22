@@ -25,6 +25,7 @@ enum class IndicatorParamType {
 };
 
 struct IndicatorParam {
+    // Optional labels for integer choices, indexed from zero.
     std::string        label;
     IndicatorParamType type = IndicatorParamType::Float;
     void*              value = nullptr;   // points at the owning indicator's member
@@ -32,6 +33,7 @@ struct IndicatorParam {
     double             maxValue = 0.0;
     const char*        format = "%.2f";
     bool               showInSettings = true;  // opt-in flag for the settings popup
+    std::vector<std::string> choices;
 };
 
 // A single data point on the value axis.

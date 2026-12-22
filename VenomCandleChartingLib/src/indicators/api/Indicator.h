@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <utility>
+#include <iosfwd>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -34,6 +36,12 @@ public:
     virtual bool drawSettingsUi();
     [[nodiscard]] bool hasPendingSettings() const noexcept { return m_hasPendingSettings; }
     void applySettings();
+    void writeParameters(std::ostream& out) const;
+    bool readParameters(std::istream& in);
+    [[nodiscard]] std::string_view templateName() const noexcept { return m_templateName.empty() ? name() : std::string_view(m_templateName); }
+    void setTemplateName(std::string name) { m_templateName = std::move(name); }
+    [[nodiscard]] const std::string& templateScript() const noexcept { return m_templateScript; }
+    void setTemplateScript(std::string source) { m_templateScript = std::move(source); }
     void resetSettingsDraft() noexcept;
 
     // True when at least one registered parameter is exposed in the popup.
@@ -53,6 +61,7 @@ protected:
     void addIntParam(std::string label, int* value,
                      int minValue, int maxValue,
                      bool showInSettings = true);
+    void addIntChoiceParam(std::string label, int* value, std::vector<std::string> choices);
 
     void addFloatParam(std::string label, float* value,
                        float minValue, float maxValue,
@@ -76,6 +85,8 @@ protected:
     std::vector<IndicatorParam> m_params;
 
 private:
+    std::string m_templateScript;
+    std::string m_templateName;
     using ParamDraft = std::variant<int, float, double, bool, Color>;
     void initializeSettingsDraft();
     std::vector<ParamDraft> m_settingsDraft;

@@ -21,6 +21,8 @@ namespace vc {
 struct ChartHeaderAction {
     std::optional<Instrument> instrument;
     std::optional<std::string> indicatorName;
+    std::optional<std::string> saveIndicatorTemplate, loadIndicatorTemplate;
+    std::optional<bool> indicatorAutoRestore;
     bool openPineEditor = false;
     bool timeframeChanged = false;
     bool restoreChart = false;
@@ -29,6 +31,7 @@ struct ChartHeaderAction {
     std::optional<LayoutPreset> layoutPreset;
     std::optional<bool> footprintEnabled;
     std::optional<bool> clusterEnabled;
+    std::optional<bool> tpoEnabled;
     bool toggleTradingBuddy = false;
     Timeframe timeframe;
 };
@@ -44,6 +47,7 @@ public:
                                          const Timeframe& timeframe,
                                          bool footprintEnabled,
                                          bool clusterEnabled,
+                                         bool tpoEnabled,
                                          bool tradingBuddyOpen,
                                          bool& showDOM,
                                          unsigned& newDOMWindows,
@@ -68,6 +72,7 @@ public:
                                          SDL_Window* nativeWindow = nullptr,
                                          bool showLayout = true);
 private:
+    std::array<char, 65> m_templateName{};
     std::array<char, 128> m_search{};
     bool m_focusSearch = false;
     bool m_showResults = false;

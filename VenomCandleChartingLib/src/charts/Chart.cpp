@@ -1,4 +1,5 @@
 #include "charts/Chart.h"
+#include "data/TpoProfile.h"
 #include "utils/Log.h"
 
 #include <algorithm>
@@ -13,6 +14,10 @@
 #include <mutex>
 #include <thread>
 #include <utility>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
 
 namespace vc {
 namespace {
@@ -411,6 +416,7 @@ void Chart::shareMarketDataWith(Chart& owner) noexcept
     if (this == &owner || m_config.symbol != owner.m_config.symbol || m_config.timeframe != owner.m_config.timeframe)
         return;
     m_series = owner.m_series;
+    m_tpoStore = owner.m_tpoStore;
     m_timeAndSales = owner.m_timeAndSales;
     m_footprints = owner.m_footprints;
     m_footprintRevision = owner.m_footprintRevision;
@@ -437,6 +443,7 @@ bool Chart::setMarket(const Instrument& instrument, MarketDataSource& source)
     const bool symbolChanged = instrument.symbol != m_config.symbol;
     if (m_sharedDataFollower || m_series.use_count() > 1) {
         m_series = std::make_shared<CandleSeries>(m_config.timeframe, m_config.maxCandles);
+        m_tpoStore = std::make_shared<TpoStoreSlot>();
         m_footprints = std::make_shared<FootprintMap>();
         m_footprintRevision = std::make_shared<std::uint64_t>(0);
         m_marketDepth.store(std::make_shared<MarketDepthBook>(), std::memory_order_release);
@@ -594,6 +601,7 @@ std::string Chart::marketError() const
 void Chart::submitTick(const Tick& tick)
 {
     if (m_sharedDataFollower) return;
+    if (auto store = m_tpoStore->load(std::memory_order_acquire)) store->addTick(tick);
     Tick classified = tick;
     const TradeSide inferredSide = m_timeAndSalesClassifier.classify(tick);
     if (classified.side == TradeSide::Unknown) classified.side = inferredSide;
@@ -703,6 +711,8 @@ void Chart::requestHistoricalFootprints(std::size_t firstCandle, std::size_t las
 void Chart::loadHistoricalCandles(std::span<const Candle> candles)
 {
     if (m_sharedDataFollower) return;
+    if (m_config.timeframe == Timeframe::minutes(1))
+        if (auto store = m_tpoStore->load(std::memory_order_acquire)) store->mergeHistory(candles);
     m_processor.clear();
     m_footprints->clear();
     ++*m_footprintRevision;
@@ -718,6 +728,12 @@ void Chart::loadHistoricalCandles(std::span<const Candle> candles)
 void Chart::loadHistoricalTicks(std::span<const Tick> ticks)
 {
     if (m_sharedDataFollower) return;
+    if (auto store = m_tpoStore->load(std::memory_order_acquire); store && !m_marketSource) {
+        auto replacement = std::make_shared<TpoMinuteStore>();
+        if (m_config.timeframe == Timeframe::minutes(1)) replacement->mergeHistory(m_series->candles());
+        for (const auto& tick : ticks) replacement->addTick(tick);
+        m_tpoStore->store(std::move(replacement), std::memory_order_release);
+    }
     m_timeAndSales = std::make_shared<TimeAndSalesBuffer>(std::max<std::size_t>(ticks.size(), 4096));
     for (const Tick& tick : ticks) {
         m_timeAndSales->push(tick);
@@ -725,6 +741,49 @@ void Chart::loadHistoricalTicks(std::span<const Tick> ticks)
     }
     m_timeAndSalesClassifier.reset();
     m_historicalTickHistory.assign(ticks.begin(), ticks.end());
+}
+
+void Chart::setTpoEnabled(bool enabled)
+{
+    if (m_sharedDataFollower) return;
+    if (!enabled) {
+        m_tpoStore->store({}, std::memory_order_release);
+        return;
+    }
+    if (m_tpoStore->load(std::memory_order_acquire) && m_tpoGeneration == m_marketGeneration &&
+        m_tpoSymbol == m_config.symbol && m_tpoTimeframe == m_config.timeframe && m_tpoSource == m_marketSource)
+        return;
+    m_tpoGeneration = m_marketGeneration;
+    m_tpoSymbol = m_config.symbol;
+    m_tpoTimeframe = m_config.timeframe;
+    m_tpoSource = m_marketSource;
+    const bool firstEnable = !m_tpoStore->load(std::memory_order_acquire);
+    if (firstEnable && !m_viewport.plotRect().empty() && m_viewport.pixelsPerCandle() < 120.0)
+        m_viewport.zoomTimeAt(m_viewport.plotRect().right(), 120.0 / m_viewport.pixelsPerCandle());
+    auto store = std::make_shared<TpoMinuteStore>();
+    m_tpoStore->store(store, std::memory_order_release);
+    if (m_config.timeframe == Timeframe::minutes(1) && (!m_marketSource || m_displayedMarketGeneration == m_marketGeneration))
+        store->mergeHistory(m_series->candles());
+    if (!m_marketSource) {
+        for (const auto& tick : m_historicalTickHistory) store->addTick(tick);
+        return;
+    }
+    Instrument instrument = m_activeInstrument;
+    if (instrument.symbol.empty()) instrument.symbol = m_config.symbol;
+    // Higher timeframes can request their bracket bars directly, providing
+    // deeper history and avoiding hundreds of thousands of minute bars.
+    const auto bracket = Timeframe::seconds(tpoBracketSeconds(m_config.timeframe));
+    MarketHistoryRequest request{instrument.symbol, instrument, bracket, nextMarketDataGeneration(), {}};
+    request.syntheticParentTimeframe = m_config.timeframe;
+    std::weak_ptr<TpoMinuteStore> weak = store;
+    try {
+        m_marketSource->requestHistory(request, [weak](std::uint64_t, MarketHistory history) {
+            if (history.success)
+                if (auto target = weak.lock()) target->mergeHistory(history.candles);
+        });
+    } catch (...) {
+        // The chart remains usable and reports unavailable minute data.
+    }
 }
 
 bool Chart::processPendingData()
@@ -806,6 +865,7 @@ bool Chart::applyMarketUpdates()
     }
     for (const auto& item : live) {
         if (item.generation == m_marketGeneration && m_displayedMarketGeneration == m_marketGeneration) {
+            if (auto store = m_tpoStore->load(std::memory_order_acquire)) store->addTick(item.tick);
             Tick classified = item.tick;
             const TradeSide inferredSide = m_timeAndSalesClassifier.classify(item.tick);
             if (classified.side == TradeSide::Unknown) classified.side = inferredSide;
@@ -947,20 +1007,27 @@ bool Chart::addRegisteredIndicator(std::string_view name)
         return false;
     }
     const std::size_t oldOverlayCount = m_overlays.size();
+    const std::size_t oldAnnotationCount = m_annotations.size();
     std::vector<std::size_t> oldPaneIndicatorCounts;
     oldPaneIndicatorCounts.reserve(m_panes.size());
     for (const auto& pane : m_panes) oldPaneIndicatorCounts.push_back(pane.indicators().size());
     registration->addToChart(*this);
     log::info("Indicator factory '%.*s' ran (after: overlays=%zu panes=%zu annotations=%zu)",
               static_cast<int>(name.size()), name.data(), m_overlays.size(), m_panes.size(), m_annotations.size());
-    for (std::size_t i = oldOverlayCount; i < m_overlays.size(); ++i)
+    for (std::size_t i = oldOverlayCount; i < m_overlays.size(); ++i) {
+        m_overlays[i]->setTemplateName(std::string(name));
         m_overlays[i]->invalidate();
+    }
+    for (std::size_t i = oldAnnotationCount; i < m_annotations.size(); ++i)
+        m_annotations[i]->setTemplateName(std::string(name));
     for (std::size_t paneIndex = 0; paneIndex < m_panes.size(); ++paneIndex) {
         const std::size_t firstNew = paneIndex < oldPaneIndicatorCounts.size()
             ? oldPaneIndicatorCounts[paneIndex] : 0;
         const auto indicators = m_panes[paneIndex].indicators();
-        for (std::size_t i = firstNew; i < indicators.size(); ++i)
+        for (std::size_t i = firstNew; i < indicators.size(); ++i) {
+            indicators[i]->setTemplateName(std::string(name));
             indicators[i]->invalidate();
+        }
     }
     return true;
 }
@@ -969,6 +1036,7 @@ void Chart::setTimeframe(Timeframe tf)
 {
     if (m_sharedDataFollower || m_series.use_count() > 1) {
         m_series = std::make_shared<CandleSeries>(m_config.timeframe, m_config.maxCandles);
+        m_tpoStore = std::make_shared<TpoStoreSlot>();
         m_footprints = std::make_shared<FootprintMap>();
         m_footprintRevision = std::make_shared<std::uint64_t>(0);
         m_sharedDataFollower = false;
@@ -995,6 +1063,7 @@ bool Chart::setAggregationTimeframe(AggregationTimeframe timeframe)
     if (!m_marketDataEngine) return false;
     if (m_sharedDataFollower || m_series.use_count() > 1) {
         m_series = std::make_shared<CandleSeries>(m_config.timeframe, m_config.maxCandles);
+        m_tpoStore = std::make_shared<TpoStoreSlot>();
         m_footprints = std::make_shared<FootprintMap>();
         m_footprintRevision = std::make_shared<std::uint64_t>(0);
         m_sharedDataFollower = false;

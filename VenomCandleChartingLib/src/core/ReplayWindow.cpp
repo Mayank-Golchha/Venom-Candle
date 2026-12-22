@@ -352,6 +352,7 @@ bool ReplayWindow::runFrame(double deltaSeconds)
     }
 
     m_frameRenderer->beginChartPass(m_config.style.background);
+    m_chart.setTpoEnabled(m_config.style.tpoEnabled);
     m_chartRenderer.prepare(m_chart, layout);
     m_chartRenderer.record(m_frameRenderer->commandBuffer(), m_chart, layout, m_frameRenderer->frameIndex());
     m_chartRenderer.drawFootprint(m_chart, layout);
@@ -384,6 +385,7 @@ bool ReplayWindow::runFrame(double deltaSeconds)
     const auto headerAction = m_header.draw(layout, m_chart.instruments(), m_chart.indicatorRegistry(),
         m_chart.activeInstrument(), m_chart.config().timeframe, m_config.style.footprintEnabled,
         m_config.style.clusterEnabled,
+        m_config.style.tpoEnabled,
         false,
         unusedDOM, nDOM, unusedTimeAndSales, nTime, false, unusedOptions, nOptions,
         unusedStraddle, nStraddle, unusedVanna, nVanna, unusedHeatmap, nHeatmap,
@@ -394,7 +396,8 @@ bool ReplayWindow::runFrame(double deltaSeconds)
         m_config.style.footprintEnabled = *headerAction.footprintEnabled;
     }
     if (headerAction.clusterEnabled) m_config.style.clusterEnabled = *headerAction.clusterEnabled;
-    if (headerAction.footprintEnabled || headerAction.clusterEnabled) {
+    if (headerAction.tpoEnabled) m_config.style.tpoEnabled = *headerAction.tpoEnabled;
+    if (headerAction.footprintEnabled || headerAction.clusterEnabled || headerAction.tpoEnabled) {
         m_chart.setFootprintSettings(m_config.style.footprintMaxLevels,
             m_config.style.footprintMinLevelTicks, m_config.style.footprintMaxLevelTicks);
         m_chartRenderer.updateStyle(m_config.style);

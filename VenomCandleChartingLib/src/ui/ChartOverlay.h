@@ -2,8 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string>
 
 #include "charts/Chart.h"
+#include "charts/ChartEventTag.h"
 #include "charts/ChartLayout.h"
 #include "core/Config.h"
 
@@ -31,7 +34,15 @@ public:
                                     const ChartLayout& layout,
                                     const AppConfig& config,
                                     const RenderStats& stats,
+                                    std::span<const ChartEventTag> eventTags = {},
                                     bool interactive = true);
+
+private:
+    bool m_resultPopupOpen = false;
+    std::string m_resultPopupTitle;
+    std::string m_resultPopupDate;
+    float m_resultPopupX = 0.0f;
+    float m_resultPopupY = 0.0f;
 };
 
 } // namespace vc

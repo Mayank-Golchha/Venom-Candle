@@ -1,0 +1,138 @@
+stockdata_example: symbol=INFY cache=sqlite:build\live_cache.sqlite bseFallback=off
+This performs live HTTP requests to NSE; respecting rate limits is the caller's responsibility.
+
+=== Result for INFY (NSE) ===
+requestedAt=2026-12-23T08:16:34Z  completedAt=2026-12-23T08:16:54Z  cancelled=no  hasAnyFailure=yes  hasPartial=yes
+HTTP counters: transportCalls=60 cacheHits=0 retries=0 dedupWaits=0
+
+Datasets (19):
+  quote                   Success          records=1  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:34Z
+      dataAsOf    : 23-Dec-2026 13:46:26
+      lastSuccess : 2026-12-23T08:16:34Z
+      sourceUrl   : https://www.nseindia.in/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolData&marketType=N&series=EQ&symbol=INFY
+  historical              Success          records=506  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:52Z
+      dataAsOf    : 2026-12-22
+      lastSuccess : 2026-12-23T08:16:52Z
+      sourceUrl   : https://www.nseindia.in/api/historicalOR/generateSecurityWiseHistoricalData?from=23-12-2024&to=15-02-2025&symbol=INFY&type=priceVolumeDeliverable&series=ALL
+      notes       : window 55d: 14 API window(s), 0 failed; rows: 506 API, 0 archive
+  intraday                NotRequested     
+      (not requested by default; pass --intraday to include the 1-day chart)
+  financials.integrated   Success          records=14  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:34Z
+      lastSuccess : 2026-12-23T08:16:34Z
+      sourceUrl   : https://www.nseindia.in/api/integrated-filing-results?index=equities&type=Integrated%20Filing-%20Financials&symbol=INFY&page=1&size=20
+  financials.legacy       Success          records=178  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:34Z
+      lastSuccess : 2026-12-23T08:16:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporates-financial-results?index=equities&period=Quarterly&symbol=INFY
+      notes       : Quarterly: 144 rows; Annual: 34 rows;
+  financials.xbrl         Partial          records=24  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:54Z
+      dataAsOf    : 2026-09-30
+      lastSuccess : 2026-12-23T08:16:54Z
+      sourceUrl   : https://nsearchives.nseindia.in/corporate/xbrl/INTEGRATED_FILING_INDAS_1745058_23102026082117_WEB.xml
+      notes       : parsed 24 of 66 available XBRL instance(s) (limit 24 reached)
+  announcements           Success          records=2962  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:34Z
+      dataAsOf    : 23-Dec-2026 10:09:10
+      lastSuccess : 2026-12-23T08:16:35Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-announcements?index=equities&symbol=INFY
+  shareholding.list       Success          records=48  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:34Z
+      lastSuccess : 2026-12-23T08:16:35Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-share-holdings-master?index=equities&symbol=INFY
+  shareholding.xbrl       Partial          records=8  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:46Z
+      dataAsOf    : 2026-09-30
+      lastSuccess : 2026-12-23T08:16:46Z
+      sourceUrl   : https://nsearchives.nseindia.in/corporate/xbrl/SHP_1742200_20102026120732_WEB.xml
+      notes       : parsed 8 of 39 available SHP XBRL instance(s) (limit 8 reached)
+  derivatives.quotes      NotRequested     
+      (not requested; pass --derivatives or use an index symbol such as NIFTY)
+  derivatives.contracts   NotRequested     
+      (not requested; pass --derivatives or use an index symbol such as NIFTY)
+  derivatives.optionChain NotRequested     
+      (not requested; pass --derivatives or use an index symbol such as NIFTY)
+  corporateActions        Success          records=20  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:35Z
+      lastSuccess : 2026-12-23T08:16:36Z
+      sourceUrl   : https://www.nseindia.in/api/corporates-corporateActions?index=equities&symbol=INFY
+  boardMeetings           Success          records=20  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:36Z
+      lastSuccess : 2026-12-23T08:16:38Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-board-meetings?index=equities&symbol=INFY
+  eventCalendar           Success          records=67  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:38Z
+      lastSuccess : 2026-12-23T08:16:39Z
+      sourceUrl   : https://www.nseindia.in/api/event-calendar?index=equities&symbol=INFY
+  annualReports           Success          records=17  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:39Z
+      lastSuccess : 2026-12-23T08:16:40Z
+      sourceUrl   : https://www.nseindia.in/api/annual-reports?index=equities&symbol=INFY
+  creditRatings           Empty            records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:40Z
+      lastSuccess : 2026-12-23T08:16:43Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-credit-rating?index=equities&symbol=INFY
+      notes       : source returned 707 credit-rating rows across companies (route is not symbol-filtered); 0 matched ISIN/company name/symbol
+  insiderTrading          Success          records=20  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:43Z
+      lastSuccess : 2026-12-23T08:16:44Z
+      sourceUrl   : https://www.nseindia.in/api/corporates-pit?index=equities&symbol=INFY
+  pledgedData             Success          records=1  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:16:44Z
+      lastSuccess : 2026-12-23T08:16:45Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-pledgedata?index=equities&symbol=INFY
+
+Quote:
+  Infosys Limited (INFY, series EQ, ISIN INE009A01021)
+  last=1104.50  change=-13.60 (-1.22%)  prevClose=1118.10  open=1120.50  high=1124.70  low=1100.80  avg=1107.22  vwap=0.00
+  volume=3115690  tradedValue(INR)=3449754281.80  deliveryQty=1379478  delivery%=48.72
+  marketCap(INR)=4482696783335  freeFloatMktCap(INR)=3890220635096  faceValue=5.00  52wHigh=1728.00  52wLow=980.40
+  priceBand=1006.30-1229.90  listingDate=08-Feb-1995 00:00:00  lastUpdateTime=23-Dec-2026 13:46:26
+  macroSector=Information Technology  sector=Information Technology  indices=Nifty 50
+
+Historical EOD prices:
+  requested 2024-12-23 .. 2026-12-23  candles=506  span=2024-12-23 .. 2026-12-22  apiRows=506  archiveRows=0  apiWindows=14 (failed 0)  truncated=false
+  first 5 candle(s) [date series open high low close vwap qty source]:
+    2024-12-23 EQ open=1930.05 high=1940.00 low=1909.00 close=1924.30 vwap=1923.61 qty=2781793 [nse.historicalOR]
+    2024-12-24 EQ open=1927.05 high=1942.00 low=1840.00 close=1909.05 vwap=1918.59 qty=2360544 [nse.historicalOR]
+    2024-12-26 EQ open=1909.05 high=1919.75 low=1902.30 close=1907.40 vwap=1908.04 qty=3623321 [nse.historicalOR]
+    2024-12-27 EQ open=1909.40 high=1924.15 low=1903.90 close=1916.75 vwap=1912.07 qty=3937500 [nse.historicalOR]
+    2024-12-30 EQ open=1915.70 high=1916.00 low=1886.50 close=1906.00 vwap=1903.27 qty=7789055 [nse.historicalOR]
+  latest candle: 2026-12-22 close=1118.10 [nse.historicalOR]
+
+Financial results (canonical logical periods=154, listing rows=176, XBRL parsed=24, failed=0, truncated=true):
+  2026-09-30  Consolidated Original  integrated  seq=203729  xbrl=parsed  revenue=49244.00cr  netProfit=7838.00cr  EPS=19.32
+  2026-09-30  Standalone   Original  integrated  seq=203728  xbrl=parsed  revenue=40719.00cr  netProfit=7893.00cr  EPS=19.45
+  2026-06-30  Consolidated Original  integrated  seq=177385  xbrl=parsed  revenue=48211.00cr  netProfit=7775.00cr  EPS=19.19
+  2026-06-30  Standalone   Original  integrated  seq=177355  xbrl=parsed  revenue=39957.00cr  netProfit=7249.00cr  EPS=17.87
+  2026-03-31  Consolidated Original  integrated  seq=152465  xbrl=parsed  revenue=46402.00cr  netProfit=8509.00cr  EPS=21.01
+  2026-03-31  Standalone   Original  integrated  seq=152466  xbrl=parsed  revenue=38641.00cr  netProfit=7975.00cr  EPS=19.67
+  2025-12-31  Consolidated Original  integrated  seq=135037  xbrl=parsed  revenue=45479.00cr  netProfit=6666.00cr  EPS=16.17
+  2025-12-31  Standalone   Original  integrated  seq=135036  xbrl=parsed  revenue=37996.00cr  netProfit=7363.00cr  EPS=17.85
+  ... 146 more period(s)
+  XBRL figures above are converted to INR crore for display only (API values are INR).
+
+Shareholding pattern:
+  reports=48  xbrlParsed=8  xbrlFailed=0  truncated=true
+  2026-09-30  recordId=215753  revised=no  totalShares=4058276578
+      EmployeeBenefitsTrusts             shares=7915595  ratio=0.0021
+      PublicShareholding                 shares=3191448097  ratio=0.8588
+      ShareholdingOfPromoterAndPromoterGroup shares=516677914  ratio=0.1390
+      ShareholdingPattern                shares=4058276578  ratio=1.0000
+  2026-06-30  recordId=211349  revised=no  totalShares=4057578830
+      EmployeeBenefitsTrusts             shares=7933019  ratio=0.0021
+      PublicShareholding                 shares=3215309802  ratio=0.8597
+      ShareholdingOfPromoterAndPromoterGroup shares=516677914  ratio=0.1382
+      ShareholdingPattern                shares=4057578830  ratio=1.0000
+  2026-03-31  recordId=208773  revised=no  totalShares=4055591723
+      EmployeeBenefitsTrusts             shares=8650911  ratio=0.0023
+      PublicShareholding                 shares=3202392734  ratio=0.8538
+      ShareholdingOfPromoterAndPromoterGroup shares=539494014  ratio=0.1438
+      ShareholdingPattern                shares=4055591723  ratio=1.0000
+
+Latest announcement: 23-Dec-2026 10:09:10  [General Updates]  Infosys Limited has informed the Exchange about General Updates
+Latest corporate action: exDate=2026-11-03  Interim Dividend - Rs 26 Per Share
+Board meeting: 2027-01-13  Board Meeting Intimation

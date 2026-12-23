@@ -1,0 +1,96 @@
+stockdata_example: symbol=NIFTY cache=sqlite:build\live_cache.sqlite bseFallback=off
+This performs live HTTP requests to NSE; respecting rate limits is the caller's responsibility.
+
+=== Result for NIFTY (NSE) ===
+requestedAt=2026-12-23T08:18:54Z  completedAt=2026-12-23T08:18:54Z  cancelled=no  hasAnyFailure=no  hasPartial=no
+HTTP counters: transportCalls=2 cacheHits=1 retries=0 dedupWaits=0
+
+Datasets (19):
+  quote                   Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : equity quote is not applicable to index symbol NIFTY
+  historical              Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : historical prices is not applicable to index symbol NIFTY
+  intraday                NotRequested     
+      (not requested by default; pass --intraday to include the 1-day chart)
+  financials.integrated   Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : financial results is not applicable to index symbol NIFTY
+  financials.legacy       Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : financial results is not applicable to index symbol NIFTY
+  financials.xbrl         Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : financial results is not applicable to index symbol NIFTY
+  announcements           Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : corporate announcements is not applicable to index symbol NIFTY
+  shareholding.list       Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : shareholding pattern is not applicable to index symbol NIFTY
+  shareholding.xbrl       Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : shareholding pattern is not applicable to index symbol NIFTY
+  derivatives.quotes      Success          records=1009  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      dataAsOf    : 23-Dec-2026 13:47:58
+      lastSuccess : 2026-12-23T08:18:54Z
+      sourceUrl   : https://www.nseindia.in/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolDerivativesData&symbol=NIFTY
+  derivatives.contracts   Success          records=18  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:18:54Z
+      lastSuccess : 2026-12-23T08:18:54Z
+      sourceUrl   : https://www.nseindia.in/api/option-chain-contract-info?symbol=NIFTY
+  derivatives.optionChain Success          records=191  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      dataAsOf    : 23-Dec-2026 13:47:48
+      lastSuccess : 2026-12-23T08:18:54Z
+      sourceUrl   : https://www.nseindia.in/api/option-chain-v3?type=Indices&symbol=NIFTY&expiry=29-Dec-2026
+  corporateActions        Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : corporate actions/disclosures is not applicable to index symbol NIFTY
+  boardMeetings           Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : corporate actions/disclosures is not applicable to index symbol NIFTY
+  eventCalendar           Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : corporate actions/disclosures is not applicable to index symbol NIFTY
+  annualReports           Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : corporate actions/disclosures is not applicable to index symbol NIFTY
+  creditRatings           Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : governance disclosures is not applicable to index symbol NIFTY
+  insiderTrading          Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : governance disclosures is not applicable to index symbol NIFTY
+  pledgedData             Unavailable      records=0  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:18:54Z
+      notes       : index history/quote endpoints are not implemented; only derivatives are fetched for indices
+      error       : governance disclosures is not applicable to index symbol NIFTY
+
+Derivatives:
+  symbol=NIFTY  isIndex=true  contractQuotes=1009  quotesTimestamp=23-Dec-2026 13:47:58
+  expiries(18): 29-Dec-2026 05-Jan-2027 12-Jan-2027 19-Jan-2027 25-Jan-2027 02-Feb-2027 ...  strikes=315
+  optionChain: Indices NIFTY expiry=29-Dec-2026  rows=191  underlying=25430.35  timestamp=23-Dec-2026 13:47:48
+      CE OI=3319502  CE volume=22873845  PE OI=2765895  PE volume=23669046
+      strikes nearest underlying (strike | CE last/OI | PE last/OI):
+        25350.00 | 198.40/32785 | 88.00/78165
+        25400.00 | 167.20/138824 | 106.90/194472
+        25450.00 | 139.00/88586 | 128.10/78071
+        25500.00 | 114.20/232463 | 153.90/191820
+        25550.00 | 92.25/68627 | 181.85/27642

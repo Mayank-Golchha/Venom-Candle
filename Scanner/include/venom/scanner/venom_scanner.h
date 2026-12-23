@@ -14,6 +14,7 @@
 #include "venom/scanner/config.h"
 #include "venom/scanner/custom_scanners/gex_absorption_scanner.h"
 #include "venom/scanner/custom_scanners/returns_scanner.h"
+#include "venom/scanner/custom_scanners/session_breakout_scanner.h"
 #include "venom/scanner/events.h"
 #include "venom/scanner/expression.h"
 #include "venom/scanner/fundamentals.h"

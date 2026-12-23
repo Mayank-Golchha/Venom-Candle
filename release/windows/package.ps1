@@ -1,4 +1,4 @@
-param([string]$Version = '0.1.1')
+param([string]$Version = '0.1.1', [switch]$PortableOnly)
 
 $ErrorActionPreference = 'Stop'
 
@@ -82,6 +82,13 @@ if ($unexpected) { throw "Source, saved market data, or credentials found in pay
 
 $portableZip = Join-Path $releaseRoot "VenomCandle-$Version-win-x64-portable.zip"
 Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $portableZip -CompressionLevel Optimal
+
+if ($PortableOnly) {
+    Get-FileHash -Algorithm SHA256 $portableZip |
+        ForEach-Object { '{0} *{1}' -f $_.Hash.ToLowerInvariant(), [IO.Path]::GetFileName($_.Path) } |
+        Set-Content -Encoding ascii (Join-Path $releaseRoot 'SHA256SUMS.txt')
+    return
+}
 
 $compilerCommand = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
 $compilerPath = if ($compilerCommand) { $compilerCommand.Source } else { $null }

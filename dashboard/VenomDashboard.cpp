@@ -1328,7 +1328,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     const int prefetchRows = static_cast<int>(std::clamp<std::size_t>(brokerLimit / 20, 1, 8));
     bool catalogOrganized = false;
     vc::scanner::Scanner scanEngine;
-    std::vector<std::string> scannerNames = {"Opening Range Breakout", "Relative Volume Surge", "VWAP Reclaim", "GEX Absorption", "Put/Call OI Ratio"};
+    std::vector<std::string> scannerNames = {"Opening Range Breakout", "Relative Volume Surge", "VWAP Reclaim", "GEX Absorption", "Put/Call OI Ratio", "Fresh Session Breakout"};
     std::vector<std::size_t> scannerInstrumentIndices;
     std::size_t scannerRestCursor = 0;
     std::atomic<bool> scannerRestRequestInFlight{false};
@@ -1337,6 +1337,22 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     int selectedUniverse = 0;
     float scannerThreshold = 1.8f;
     float scannerMinMove = 0.6f;
+    float breakoutMaxMove = 0.25f;
+    std::atomic<float> breakoutMaxMoveLive{0.25f};
+    using BreakoutTracker = vc::scanner::custom_scanners::SessionBreakoutScanner;
+    std::unordered_map<std::string, BreakoutTracker> breakoutTrackers;
+    std::unordered_set<std::string> breakoutSeeded, breakoutPending;
+    vc::TimestampNs breakoutSessionOpen=0;
+    std::uint64_t breakoutEpoch=0;
+    std::size_t breakoutCursor=0;
+    auto nextBreakoutHistory=std::chrono::steady_clock::time_point{};
+    // Called with scannerTickMutex held.
+    auto observeBreakout = [&](const std::string& symbolKey, const vc::Tick& tick) {
+        const auto it=breakoutTrackers.find(symbolKey);
+        const auto session=vc::scanner::custom_scanners::nseSession(tick.timestamp);
+        if(it==breakoutTrackers.end() || !session || session->open!=breakoutSessionOpen) return;
+        it->second.observe(*session,tick.timestamp,tick.price,breakoutMaxMoveLive.load(std::memory_order_relaxed));
+    };
     auto lastScan = std::chrono::steady_clock::time_point{};
     vc::scanner::ScannerResult liveScanResult;
     std::unordered_map<std::string, vc::Tick> scannerTicks;
@@ -1346,6 +1362,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     std::vector<std::uint64_t> scannerGenerations;
     std::vector<std::uint64_t> scannerHistoryGenerations;
     std::atomic<bool> scannerFeedActive{false};
+    std::atomic<std::uint64_t> scannerFeedEpoch{0};
     bool dashboardFeedPausedForScanner = false;
     std::mutex scannerOptionsMutex;
     std::vector<vc::brokers::OptionInstrument> scannerOptionCatalog;
@@ -1417,6 +1434,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
     };
     auto stopScannerFeed = [&] {
         scannerFeedActive.store(false, std::memory_order_release);
+        ++scannerFeedEpoch;
         { std::lock_guard lock(scannerOptionsMutex);
           for (const auto generation : scannerGenerations) connection.unsubscribe(generation);
           scannerGenerations.clear(); }
@@ -1426,6 +1444,10 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
         scannerOptionSubscriptions.store(0,std::memory_order_relaxed);
         scannerUnderlyingSubscriptions=0;
         scannerRestRequestInFlight=false;
+        { std::lock_guard lock(scannerTickMutex);
+          ++breakoutEpoch; breakoutSessionOpen=0; breakoutTrackers.clear();
+          breakoutSeeded.clear(); breakoutPending.clear();
+          scannerTicks.clear(); scannerTickHistory.clear(); scannerPreviousCloses.clear(); }
         scannerFeedActive = false;
     };
     auto saveWatchlist = [&] {
@@ -1607,6 +1629,7 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             dashboardFeedPausedForScanner=true;
         } else if(!scannerPage) dashboardFeedPausedForScanner=false;
         if (scannerPage && !scannerFeedActive && catalogReady.load(std::memory_order_acquire)) {
+            const auto feedEpoch=++scannerFeedEpoch;
             scannerFeedActive.store(true, std::memory_order_release);
             // Scanner data has its own broker subscriptions and storage. Release
             // the overview's subscriptions first so they cannot consume its feed budget.
@@ -1628,7 +1651,9 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             scannerInstrumentIndices.reserve(equityBySymbol.size());
             for(const auto& [symbol,index]:equityBySymbol) { (void)symbol; scannerInstrumentIndices.push_back(index); }
             std::sort(scannerInstrumentIndices.begin(),scannerInstrumentIndices.end(),[&](auto a,auto b){return instruments[a].symbol<instruments[b].symbol;});
-            for(const auto index:scannerInstrumentIndices) underlyings.push_back(instruments[index]);
+            const std::unordered_set<std::size_t> niftyMembers(niftyInstruments.begin(),niftyInstruments.end());
+            for(const auto index:scannerInstrumentIndices)
+                if(selectedScanner!=5 || niftyMembers.contains(index)) underlyings.push_back(instruments[index]);
             auto budget=connection.adapter().availableLiveSubscriptionSlots();
             for (const auto& instrument : underlyings) {
                 const auto historyKey=key(instrument);
@@ -1639,11 +1664,12 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                     std::chrono::system_clock::now().time_since_epoch()).count()-2LL*24*60*60*1'000'000'000LL;
                 historyRequest.generation=vc::nextMarketDataGeneration();
                 scannerHistoryGenerations.push_back(historyRequest.generation);
-                connection.requestHistory(historyRequest,[&,historyKey,lifetime=callbackLifetime](std::uint64_t,vc::MarketHistory history) {
+                connection.requestHistory(historyRequest,[&,historyKey,feedEpoch,lifetime=callbackLifetime](std::uint64_t,vc::MarketHistory history) {
                     std::lock_guard lifetimeLock(lifetime->mutex);
                     if(!lifetime->active) return;
                     if(!scannerFeedActive.load(std::memory_order_acquire) || !history.success || history.candles.empty()) return;
                     std::lock_guard lock(scannerTickMutex);
+                    if(feedEpoch!=scannerFeedEpoch.load()) return;
                     const auto closeIndex=history.candles.size()>1?history.candles.size()-2:history.candles.size()-1;
                     scannerPreviousCloses[historyKey]=history.candles[closeIndex].close;
                 });
@@ -1651,12 +1677,16 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 const auto generation=vc::nextMarketDataGeneration();
                 scannerGenerations.push_back(generation);
                 const auto symbolKey=key(instrument);
-                connection.subscribeLive(instrument,generation,[&,symbolKey,lifetime=callbackLifetime](std::uint64_t,vc::Tick tick) {
+                connection.subscribeLive(instrument,generation,[&,symbolKey,feedEpoch,lifetime=callbackLifetime](std::uint64_t,vc::Tick tick) {
                     std::lock_guard lifetimeLock(lifetime->mutex);
                     if(!lifetime->active) return;
                     std::lock_guard lock(scannerTickMutex);
+                    if(feedEpoch!=scannerFeedEpoch.load()) return;
                     auto& current=scannerTicks[symbolKey];
-                    if (tick.timestamp>=current.timestamp) current=tick;
+                    if (tick.timestamp>=current.timestamp) {
+                        current=tick;
+                        observeBreakout(symbolKey,tick);
+                    }
                     auto& history=scannerTickHistory[symbolKey];
                     history.push_back(tick);
                     if(history.size()>512) history.erase(history.begin(),history.begin()+128);
@@ -1889,10 +1919,18 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             ImGui::SetCursorPosY(ImGui::GetCursorPosY()+14); ImGui::SetCursorPosX(28);
             ImGui::TextDisabled("ACTIVE SCREENER"); ImGui::SameLine(118);
             ImGui::SetNextItemWidth(260);
+            const int previousScanner=selectedScanner;
             if (ImGui::BeginCombo("##scanner-select", scannerNames[static_cast<std::size_t>(selectedScanner)].c_str())) {
                 for (int i=0; i<static_cast<int>(scannerNames.size()); ++i)
                     if (ImGui::Selectable(scannerNames[static_cast<std::size_t>(i)].c_str(), i==selectedScanner)) selectedScanner=i;
                 ImGui::EndCombo();
+            }
+            if(previousScanner!=selectedScanner) {
+                if(previousScanner==5 || selectedScanner==5) stopScannerFeed();
+                std::lock_guard lock(scannerTickMutex);
+                ++breakoutEpoch; breakoutSessionOpen=0; breakoutTrackers.clear();
+                breakoutSeeded.clear(); breakoutPending.clear(); breakoutCursor=0;
+                nextBreakoutHistory={}; lastScan={}; liveScanResult={};
             }
             ImGui::SameLine(0,22); ImGui::TextDisabled("UNIVERSE"); ImGui::SameLine(0,8); ImGui::SetNextItemWidth(190);
             const char* universeName = "NIFTY 50 stocks";
@@ -1903,6 +1941,75 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             ImGui::SameLine(0,16);
             ImGui::TextColored(catalogLoaded?ImVec4(.77f,.31f,.34f,1):ImVec4(.94f,.66f,.27f,1), catalogLoaded?"● LIVE":"● LOADING");
             std::vector<std::size_t> scanRows=scannerInstrumentIndices;
+            using SessionBreakout = vc::scanner::custom_scanners::SessionBreakout;
+            std::unordered_map<std::string,SessionBreakout> breakoutSignals;
+            if(selectedScanner==5) {
+                const std::unordered_set<std::size_t> members(niftyInstruments.begin(),niftyInstruments.end());
+                std::erase_if(scanRows,[&](auto index){return !members.contains(index);});
+                const auto wallNow=std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::system_clock::now().time_since_epoch()).count();
+                const auto session=vc::scanner::custom_scanners::nseSession(wallNow);
+                std::lock_guard lock(scannerTickMutex);
+                const auto open=session?session->open:0;
+                if(open!=breakoutSessionOpen) {
+                    ++breakoutEpoch; breakoutSessionOpen=open; breakoutTrackers.clear();
+                    breakoutSeeded.clear(); breakoutPending.clear(); breakoutCursor=0;
+                    nextBreakoutHistory={}; lastScan={}; liveScanResult={};
+                }
+                if(session) for(auto index:scanRows) breakoutTrackers.try_emplace(key(instruments[index]));
+                const auto steadyNow=std::chrono::steady_clock::now();
+                if(session && scannerFeedActive.load(std::memory_order_acquire) &&
+                   !scanRows.empty() && steadyNow>=nextBreakoutHistory) {
+                    for(std::size_t n=0;n<scanRows.size();++n) {
+                        const auto index=scanRows[breakoutCursor++ % scanRows.size()];
+                        const auto symbolKey=key(instruments[index]);
+                        if(breakoutSeeded.contains(symbolKey) || breakoutPending.contains(symbolKey)) continue;
+                        vc::MarketHistoryRequest request;
+                        request.instrument=instruments[index]; request.symbol=instruments[index].symbol;
+                        request.timeframe=vc::Timeframe::minutes(1); request.afterTime=session->open;
+                        request.generation=vc::nextMarketDataGeneration();
+                        scannerHistoryGenerations.push_back(request.generation);
+                        breakoutPending.insert(symbolKey);
+                        const auto epoch=breakoutEpoch;
+                        const auto window=*session;
+                        connection.requestHistory(request,[&,symbolKey,epoch,window,lifetime=callbackLifetime](std::uint64_t,vc::MarketHistory history) {
+                            std::lock_guard lifetimeLock(lifetime->mutex);
+                            if(!lifetime->active) return;
+                            std::lock_guard tickLock(scannerTickMutex);
+                            if(epoch!=breakoutEpoch || !scannerFeedActive.load(std::memory_order_acquire)) return;
+                            breakoutPending.erase(symbolKey);
+                            if(!history.success) return;
+                            double high=0,low=std::numeric_limits<double>::infinity();
+                            double activeHigh=0,activeLow=0;
+                            std::sort(history.candles.begin(),history.candles.end(),
+                                [](const auto& a,const auto& b){return a.openTime<b.openTime;});
+                            for(const auto& candle:history.candles) {
+                                if(candle.openTime<window.open || candle.openTime>=window.close ||
+                                   !std::isfinite(candle.high) || !std::isfinite(candle.low) ||
+                                   candle.low<=0 || candle.high<candle.low) continue;
+                                // Preserve an already-running breakout when the scanner starts.
+                                // Candle closes give a conservative estimate of its original level.
+                                if(std::isfinite(candle.close) && candle.close>0 && high>0) {
+                                    if(activeHigh>0 && candle.close<=activeHigh) activeHigh=0;
+                                    if(activeLow>0 && candle.close>=activeLow) activeLow=0;
+                                    if(activeHigh==0 && candle.close>high) activeHigh=high;
+                                    if(activeLow==0 && candle.close<low) activeLow=low;
+                                }
+                                high=std::max(high,candle.high); low=std::min(low,candle.low);
+                            }
+                            if(high>0 && std::isfinite(low)) {
+                                breakoutTrackers.at(symbolKey).seed(window,high,low,activeHigh,activeLow);
+                                breakoutSeeded.insert(symbolKey);
+                            }
+                        });
+                        nextBreakoutHistory=steadyNow+std::chrono::milliseconds(350);
+                        break;
+                    }
+                }
+                if(session) for(const auto& [symbolKey,tracker]:breakoutTrackers) {
+                    if(auto signal=tracker.signal(wallNow,15'000'000'000LL)) breakoutSignals.emplace(symbolKey,*signal);
+                }
+            }
             std::unordered_map<std::string, vc::Tick> tickSnapshot;
             std::unordered_map<std::string, std::vector<vc::Tick>> tickHistory;
             std::unordered_map<std::string,double> previousCloses;
@@ -1913,7 +2020,13 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             else if(selectedScanner==1) { ImGui::SetNextItemWidth(180); ImGui::DragFloat("Relative volume ≥",&scannerThreshold,0.05f,1.1f,10.0f,"%.1fx"); }
             else if(selectedScanner==2) { ImGui::SetNextItemWidth(180); ImGui::DragFloat("Reclaim move %",&scannerMinMove,0.05f,0.1f,5.0f,"%.2f%%"); }
             else if(selectedScanner==3) { ImGui::SetNextItemWidth(180); ImGui::DragFloat("Signal confidence ≥",&scannerThreshold,0.01f,0.1f,1.0f,"%.2f"); }
-            else { ImGui::SetNextItemWidth(180); ImGui::DragFloat("Put/Call OI ratio ≥",&scannerThreshold,0.05f,0.0f,10.0f,"%.2f"); }
+            else if(selectedScanner==4) { ImGui::SetNextItemWidth(180); ImGui::DragFloat("Put/Call OI ratio ≥",&scannerThreshold,0.05f,0.0f,10.0f,"%.2f"); }
+            else {
+                ImGui::SetNextItemWidth(180);
+                ImGui::DragFloat("Max distance %",&breakoutMaxMove,0.01f,0.01f,5.0f,"%.2f%%");
+                breakoutMaxMoveLive.store(breakoutMaxMove,std::memory_order_relaxed);
+                ImGui::SameLine(0,12); ImGui::TextDisabled("Fresh within 15 seconds");
+            }
             ImGui::SetCursorPosY(ImGui::GetCursorPosY()+10);
             bool scannerHasOptionCatalog=false;
             { std::lock_guard lock(scannerOptionsMutex); scannerHasOptionCatalog=!scannerOptionCatalog.empty(); }
@@ -1933,20 +2046,23 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 if(scannerRestCursor>=scanRows.size()) scannerRestCursor=0;
                 scannerRestRequestInFlight=true;
                 nextScannerRestRequest=now+std::chrono::seconds(std::max(1,60/scannerRequestsPerMinute));
-                connection.adapter().requestRestLiveQuotes(std::move(request),[&,lifetime=callbackLifetime](std::vector<vc::brokers::RestLiveQuote> quotes) {
+                const auto restEpoch=scannerFeedEpoch.load();
+                connection.adapter().requestRestLiveQuotes(std::move(request),[&,restEpoch,lifetime=callbackLifetime](std::vector<vc::brokers::RestLiveQuote> quotes) {
                     std::lock_guard lifetimeLock(lifetime->mutex);
-                    scannerRestRequestInFlight=false;
-                    if(!lifetime->active || !scannerFeedActive.load(std::memory_order_acquire)) return;
+                    if(!lifetime->active) return;
                     std::lock_guard lock(scannerTickMutex);
+                    if(restEpoch!=scannerFeedEpoch.load() || !scannerFeedActive.load(std::memory_order_acquire)) return;
+                    scannerRestRequestInFlight=false;
                     for(const auto& quote:quotes) {
                         const auto symbolKey=key(quote.instrument);
                         auto& current=scannerTicks[symbolKey];
                         if(current.timestamp==0 || quote.tick.timestamp>=current.timestamp) current=quote.tick;
+                        observeBreakout(symbolKey,current);
                         if(quote.tick.previousClose>0) scannerPreviousCloses[symbolKey]=quote.tick.previousClose;
                     }
                 });
             }
-            if (catalogLoaded && !scanRows.empty() && now-lastScan>=std::chrono::seconds(1)) {
+            if (catalogLoaded && !scanRows.empty() && now-lastScan>=(selectedScanner==5?std::chrono::milliseconds(100):std::chrono::milliseconds(1000))) {
                 vc::scanner::MarketDataStore market;
                 vc::scanner::Universe universe(std::string(vc::scanner::kNifty50), {});
                 std::unordered_map<std::string,vc::scanner::InstrumentId> scanIds;
@@ -1973,6 +2089,20 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 if(selectedScanner<3) {
                     auto definition=vc::scanner::ScannerDefinition::fromText(expression,scanEngine.config(),&scanEngine.indicators());
                     if(definition) { auto result=scanEngine.run(definition.value(),universe,market); if(result) liveScanResult=std::move(result.value()); }
+                } else if(selectedScanner==5) {
+                    liveScanResult={};
+                    for(const auto& [symbolKey,signal]:breakoutSignals) {
+                        const auto id=scanIds.find(symbolKey);
+                        const auto tick=tickSnapshot.find(symbolKey);
+                        if(id==scanIds.end() || tick==tickSnapshot.end()) continue;
+                        const bool high=signal.direction==vc::scanner::custom_scanners::BreakoutDirection::High;
+                        const double distance=(tick->second.price/signal.level-1)*100;
+                        if((high && distance<=0) || (!high && distance>=0) || std::abs(distance)>breakoutMaxMove) continue;
+                        vc::scanner::InstrumentResult row; row.id=id->second;
+                        row.symbol=market.instrument(id->second).symbol; row.matched=true;
+                        row.rankValue=vc::scanner::Value::of(distance); liveScanResult.rows.push_back(std::move(row));
+                    }
+                    liveScanResult.stats.evaluated=market.size(); liveScanResult.stats.matched=liveScanResult.rows.size();
                 } else {
                     vc::scanner::OptionsData options;
                     std::vector<vc::brokers::OptionInstrument> optionCatalog;
@@ -2109,9 +2239,9 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
             if(ImGui::BeginTable("##scanner-result-table",5,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerH|ImGuiTableFlags_ScrollY|ImGuiTableFlags_SizingStretchProp|ImGuiTableFlags_Sortable)) {
                 ImGui::TableSetupColumn("COMPANY",ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("MARKET PRICE",ImGuiTableColumnFlags_WidthFixed,135);
-                ImGui::TableSetupColumn("1D PRICE CHANGE",ImGuiTableColumnFlags_WidthFixed,155);
-                ImGui::TableSetupColumn("1D VOLUME CHANGE",ImGuiTableColumnFlags_WidthFixed,165);
-                ImGui::TableSetupColumn(selectedScanner==0?"BREAKOUT %":selectedScanner==1?"REL. VOLUME":selectedScanner==2?"VWAP GAP %":selectedScanner==3?"CONFIDENCE":"PUT/CALL OI",ImGuiTableColumnFlags_WidthFixed,135);
+                ImGui::TableSetupColumn(selectedScanner==5?"DIRECTION":"1D PRICE CHANGE",ImGuiTableColumnFlags_WidthFixed,155);
+                ImGui::TableSetupColumn(selectedScanner==5?"SESSION LEVEL":"1D VOLUME CHANGE",ImGuiTableColumnFlags_WidthFixed,165);
+                ImGui::TableSetupColumn(selectedScanner==5?"DISTANCE %":selectedScanner==0?"BREAKOUT %":selectedScanner==1?"REL. VOLUME":selectedScanner==2?"VWAP GAP %":selectedScanner==3?"CONFIDENCE":"PUT/CALL OI",ImGuiTableColumnFlags_WidthFixed,135);
                 ImGui::TableHeadersRow();
                 auto sortSpecs=ImGui::TableGetSortSpecs();
                 auto volumeDeltaPct=[&](const std::string& symbolKey) {
@@ -2145,6 +2275,13 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                     if(selectedScanner==2 && (change<scannerMinMove || tick==tickSnapshot.end() || vwapGapPct(key(instruments[index]),tick->second.price)<=0)) continue;
                     if(selectedScanner==3 && result.rankValue.valid && result.rankValue.number<scannerThreshold) continue;
                     if(selectedScanner==4 && (!result.rankValue.valid || result.rankValue.number<scannerThreshold)) continue;
+                    if(selectedScanner==5) {
+                        const auto signal=breakoutSignals.find(key(instruments[index]));
+                        if(signal==breakoutSignals.end() || tick==tickSnapshot.end()) continue;
+                        const double distance=(tick->second.price/signal->second.level-1)*100;
+                        const bool high=signal->second.direction==vc::scanner::custom_scanners::BreakoutDirection::High;
+                        if((high && distance<=0) || (!high && distance>=0) || std::abs(distance)>breakoutMaxMove) continue;
+                    }
                     visible.push_back(&result);
                 }
                 if(sortSpecs && sortSpecs->SpecsCount>0) {
@@ -2158,6 +2295,17 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                         double va=0,vb=0;
                         if(column==0) return asc?a->symbol<b->symbol:a->symbol>b->symbol;
                         if(column==1) {va=ta==tickSnapshot.end()?0:ta->second.price; vb=tb==tickSnapshot.end()?0:tb->second.price;}
+                        if(selectedScanner==5 && column>=2) {
+                            if(column==4) {va=a->rankValue.number; vb=b->rankValue.number;}
+                            else if(column==2) {va=a->rankValue.number>0?1:0; vb=b->rankValue.number>0?1:0;}
+                            else {
+                                const auto sa=breakoutSignals.find(key(instruments[*idxA]));
+                                const auto sb=breakoutSignals.find(key(instruments[*idxB]));
+                                va=sa==breakoutSignals.end()?0:sa->second.level;
+                                vb=sb==breakoutSignals.end()?0:sb->second.level;
+                            }
+                            return asc?va<vb:va>vb;
+                        }
                         if(column==2) {va=ta==tickSnapshot.end()||pa==previousCloses.end()||pa->second<=0?0:(ta->second.price/pa->second-1)*100; vb=tb==tickSnapshot.end()||pb==previousCloses.end()||pb->second<=0?0:(tb->second.price/pb->second-1)*100;}
                         if(column==3) {va=volumeDeltaPct(key(instruments[*idxA])); vb=volumeDeltaPct(key(instruments[*idxB]));}
                         if(column==4) {va=a->rankValue.valid?a->rankValue.number:0; vb=b->rankValue.valid?b->rankValue.number:0;}
@@ -2173,6 +2321,17 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                     const double change=tick!=tickSnapshot.end()&&previous!=previousCloses.end()&&previous->second>0?(tick->second.price/previous->second-1)*100:0;
                     const auto hist=tickHistory.find(key(instruments[index])); double relVol=0;
                     if(hist!=tickHistory.end()&&hist->second.size()>=16) {const auto n=hist->second.size(); double a=0,b=0; for(std::size_t j=n-8;j<n;++j)a+=hist->second[j].quantity; for(std::size_t j=n-16;j<n-8;++j)b+=hist->second[j].quantity; if(b>0)relVol=a/b;}
+                    if(selectedScanner==5) {
+                        const auto signal=breakoutSignals.find(key(instruments[index]));
+                        if(signal==breakoutSignals.end() || tick==tickSnapshot.end()) continue;
+                        const bool high=signal->second.direction==vc::scanner::custom_scanners::BreakoutDirection::High;
+                        ImGui::TableNextRow(); ImGui::TableSetColumnIndex(0); ImGui::TextUnformatted(result->symbol.c_str());
+                        ImGui::TableSetColumnIndex(1); ImGui::Text("₹ %.2f",tick->second.price);
+                        ImGui::TableSetColumnIndex(2); ImGui::TextColored(high?ImVec4(.27f,.84f,.59f,1):ImVec4(.94f,.40f,.40f,1),"%s",high?"High breakout":"Low breakout");
+                        ImGui::TableSetColumnIndex(3); ImGui::Text("₹ %.2f",signal->second.level);
+                        ImGui::TableSetColumnIndex(4); ImGui::Text("%+.2f%%",(tick->second.price/signal->second.level-1)*100);
+                        continue;
+                    }
                     ImGui::TableNextRow(); ImGui::TableSetColumnIndex(0); ImGui::TextColored(ImVec4(.91f,.88f,.88f,1),"%s",instruments[index].name.empty()?result->symbol.c_str():instruments[index].name.c_str()); ImGui::SameLine(); ImGui::TextDisabled("%s",result->symbol.c_str());
                     ImGui::TableSetColumnIndex(1); if(tick!=tickSnapshot.end()) ImGui::Text("₹ %.2f",tick->second.price); else ImGui::TextDisabled("Waiting");
                     ImGui::TableSetColumnIndex(2); ImGui::TextColored(change>=0?ImVec4(.79f,.34f,.36f,1):ImVec4(.69f,.72f,.75f,1),"%+.2f%%",change);
@@ -2184,7 +2343,12 @@ bool runDashboardImpl(vc::brokers::BrokerManager::Connection& connection,
                 }
                 ImGui::EndTable();
             }
-            if(selectedScanner>=3 && !scannerHasOptionCatalog) ImGui::TextDisabled("Waiting for the broker options catalog and live option quotes...");
+            if(selectedScanner==5) {
+                std::lock_guard lock(scannerTickMutex);
+                ImGui::TextDisabled("Session history ready: %zu / %zu  ·  Waiting for fresh live breaks",
+                                    breakoutSeeded.size(),scanRows.size());
+            }
+            if((selectedScanner==3 || selectedScanner==4) && !scannerHasOptionCatalog) ImGui::TextDisabled("Waiting for the broker options catalog and live option quotes...");
             else if(liveScanResult.stats.evaluated==0) ImGui::TextDisabled(catalogLoaded?"Waiting for live quotes from the broker...":"Loading the broker instrument catalog...");
             ImGui::EndChild();
         } else {

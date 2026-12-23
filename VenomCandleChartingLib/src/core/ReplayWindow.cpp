@@ -363,7 +363,7 @@ bool ReplayWindow::runFrame(double deltaSeconds)
     stats.visibleCandles = static_cast<std::size_t>(layout.plot.w / std::max(m_chart.viewport().pixelsPerCandle(), 1e-9));
     stats.instances = m_chartRenderer.instanceCount();
     stats.lodLevel = m_chartRenderer.lodLevel();
-    const OverlayAction overlayAction = m_overlay.draw(m_chart, layout, m_config, stats, true);
+    const OverlayAction overlayAction = m_overlay.draw(m_chart, layout, m_config, stats, {}, true);
     if (overlayAction.resetView) m_chart.resetView();
     m_indicatorRenderer.drawOverlays(bg, m_chart, layout);
     m_indicatorRenderer.drawPanes(bg, m_chart, layout, m_config.style);

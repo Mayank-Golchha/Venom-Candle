@@ -100,6 +100,15 @@ bool pineProgramUsesOverlay(const pine::Program& program)
     return false;
 }
 
+std::string earningsLookupSymbol(std::string symbol)
+{
+    std::transform(symbol.begin(), symbol.end(), symbol.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    const auto colon = symbol.rfind(':');
+    if (colon != std::string::npos) symbol.erase(0, colon + 1);
+    if (symbol.size() > 3 && symbol.compare(symbol.size() - 3, 3, "-EQ") == 0) symbol.resize(symbol.size() - 3);
+    return symbol;
+}
+
 } // namespace
 
 Application::Application(AppConfig config, std::filesystem::path assetRoot)
@@ -931,6 +940,18 @@ int Application::run()
 
 bool Application::runFrame(double deltaSeconds)
 {
+    if (m_activeChart) {
+        const auto& instrument = m_activeChart->activeInstrument();
+        const std::string symbol = instrument.symbol.empty() ? m_activeChart->config().symbol : instrument.symbol;
+        if (!symbol.empty() && symbol != m_lastEarningsSymbol) {
+            m_lastEarningsSymbol = symbol;
+            m_earningsMonitor.request(symbol);
+        }
+    }
+    for (auto& completed : m_earningsMonitor.takeCompleted()) {
+        m_earningsResultSymbol = std::move(completed.symbol);
+        m_earningsEvents = std::move(completed.events);
+    }
     using Clock = std::chrono::steady_clock;
     const Clock::time_point frameStart = Clock::now();
         int width = 0;
@@ -1191,7 +1212,13 @@ bool Application::runFrame(double deltaSeconds)
             panelStats.lodLevel = renderer.lodLevel();
             panelStats.fps = m_fps;
             const bool selected = chart == m_activeChart;
-            const OverlayAction action = m_overlay.draw(*chart, panelLayouts[i], m_config, panelStats, selected);
+            const std::span<const ChartEventTag> resultEvents = selected &&
+                earningsLookupSymbol(chart->activeInstrument().symbol.empty()
+                    ? chart->config().symbol : chart->activeInstrument().symbol) == m_earningsResultSymbol
+                    ? std::span<const ChartEventTag>(m_earningsEvents)
+                    : std::span<const ChartEventTag>{};
+            const OverlayAction action = m_overlay.draw(*chart, panelLayouts[i], m_config, panelStats,
+                                                        resultEvents, selected);
             renderer.drawFootprint(*chart, panelLayouts[i]);
             if (selected && action.openSettings) m_settings.open();
             if (selected && action.resetView) chart->resetView();

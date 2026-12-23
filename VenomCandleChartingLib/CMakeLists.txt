@@ -84,6 +84,7 @@ target_link_libraries(imgui PUBLIC SDL3::SDL3 Vulkan::Vulkan Freetype::Freetype)
 # Core library: data pipeline, chart model, configuration (no GPU/UI deps)
 # ---------------------------------------------------------------------------
 add_library(venomcandle_core STATIC
+    src/core/EarningsAnnouncementMonitor.cpp
     src/utils/Log.cpp
     src/utils/TimeUtils.cpp
     src/utils/Format.cpp
@@ -156,6 +157,11 @@ set(INDICATOR_BUILTIN_SOURCES
 
 target_include_directories(venomcandle_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(venomcandle_core PUBLIC venomcandle_warnings imgui)
+
+# NSE filing downloader runs on its own worker and keeps the chart frame loop free.
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../CompanyFinanceDownloader"
+                 "${CMAKE_CURRENT_BINARY_DIR}/company_finance_downloader")
+target_link_libraries(venomcandle_core PUBLIC stockdata_engine)
 
 # ---------------------------------------------------------------------------
 # Shaders

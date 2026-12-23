@@ -16,6 +16,7 @@
 
 #include "charts/ChartManager.h"
 #include "core/Config.h"
+#include "core/EarningsAnnouncementMonitor.h"
 #include "data/SyntheticFeed.h"
 #include "data/Instrument.h"
 #include "data/MarketDataSource.h"
@@ -252,6 +253,10 @@ private:
     std::vector<FloatingTimeAndSales> m_floatingTimeAndSales;
     MarketDataSource* m_marketDataSource = nullptr;
     ReplayControlCallbacks m_replayControls;
+    EarningsAnnouncementMonitor m_earningsMonitor;
+    std::string m_lastEarningsSymbol;
+    std::string m_earningsResultSymbol;
+    std::vector<ChartEventTag> m_earningsEvents;
     std::vector<Instrument> m_pendingInstruments;
     std::vector<IndicatorRegistration> m_pendingIndicators;
     SettingsPanel m_settings;

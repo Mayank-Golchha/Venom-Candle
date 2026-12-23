@@ -1182,6 +1182,54 @@ void testCppConditionBuilder()
     }
 }
 
+void testSessionBreakout()
+{
+    using namespace vc::scanner::custom_scanners;
+    constexpr TimestampNs minute = 60'000'000'000LL;
+    const auto session = nseSession(24 * 60 * minute + (9 * 60 + 15 - 330) * minute);
+    CHECK(session.has_value());
+    if (!session) return;
+    CHECK(!nseSession(session->open - 1));
+    CHECK(!nseSession(session->close));
+    SessionBreakoutScanner scanner;
+    scanner.observe(*session, session->open, 99, 0.25);
+    scanner.seed(*session, 100, 95);
+    CHECK(!scanner.signal(session->open, minute));
+    scanner.observe(*session, session->open + 1, 100.1, 0.25);
+    auto high = scanner.signal(session->open + 1, minute);
+    CHECK(high && high->direction == BreakoutDirection::High && high->level == 100);
+    scanner.observe(*session, session->open + 2, 100.2, 0.25);
+    high = scanner.signal(session->open + 2, minute);
+    CHECK(high && high->timestamp == session->open + 1 && high->level == 100);
+    scanner.observe(*session, session->open + 3, 100.4, 0.25);
+    CHECK(!scanner.signal(session->open + 3, minute));
+    scanner.observe(*session, session->open + 4, 94.9, 0.25);
+    auto low = scanner.signal(session->open + 4, minute);
+    CHECK(low && low->direction == BreakoutDirection::Low && low->level == 95);
+    CHECK(!scanner.signal(session->open + minute + 5, minute));
+    scanner.observe(*session, session->open + 5, 95, 0.25);
+    CHECK(!scanner.signal(session->open + 5, minute));
+    scanner.observe(*session, session->open + 6, 94.0, 0.25);
+    CHECK(!scanner.signal(session->open + 6, minute));
+    const auto next = nseSession(session->open + 1440 * minute);
+    CHECK(next.has_value());
+    if (next) {
+        scanner.observe(*next, next->open, 110, 0.25);
+        scanner.seed(*session, 200, 10); // Late history from the previous session.
+        scanner.seed(*next, 111, 109);
+        scanner.observe(*next, next->open + 1, 111.1, 0.25);
+        high = scanner.signal(next->open + 1, minute);
+        CHECK(high && high->level == 111);
+    }
+    SessionBreakoutScanner resumed;
+    resumed.seed(*session, 102, 95, 100);
+    resumed.observe(*session, session->open + 1, 102.1, 0.25);
+    CHECK(!resumed.signal(session->open + 1, minute));
+    resumed.observe(*session, session->open + 2, 100, 0.25);
+    resumed.observe(*session, session->open + 3, 102.2, 0.25);
+    CHECK(resumed.signal(session->open + 3, minute));
+}
+
 } // namespace
 
 // Called from test_main.cpp main() — these are the entry points for the
@@ -1189,6 +1237,7 @@ void testCppConditionBuilder()
 // also listed in the CMakeLists test executable.
 void runExtendedTests()
 {
+    testSessionBreakout();
     testMissingData();
     testNaNGuards();
     testIndicatorExtended();

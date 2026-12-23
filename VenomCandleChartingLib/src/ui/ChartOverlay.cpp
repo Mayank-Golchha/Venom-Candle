@@ -145,6 +145,7 @@ OverlayAction ChartOverlay::draw(const Chart& chart,
                                  const ChartLayout& layout,
                                  const AppConfig& config,
                                  const RenderStats& stats,
+                                 std::span<const ChartEventTag> eventTags,
                                  bool interactive)
 {
     OverlayAction action;
@@ -224,7 +225,7 @@ OverlayAction ChartOverlay::draw(const Chart& chart,
     // -----------------------------------------------------------------------
     // Time axis labels
     // -----------------------------------------------------------------------
-    dl->PushClipRect(toImVec2(timeAxis.x, timeAxis.y),
+    dl->PushClipRect(toImVec2(timeAxis.x, timeAxis.y - 19.0),
                      toImVec2(timeAxis.right(), timeAxis.bottom()), true);
     for (std::size_t i = 0; i < timeTicks.count; ++i) {
         const double x = viewport.xForIndex(
@@ -241,7 +242,61 @@ OverlayAction ChartOverlay::draw(const Chart& chart,
                              timeAxis.y + (timeAxis.h - sz.y) * 0.5),
                     axisText, label.c_str());
     }
+
+    if (!series.empty() && !eventTags.empty()) {
+        const auto [visibleFirst, visibleLast] = viewport.visibleBaseRange(series.size());
+        const ImU32 markerText = IM_COL32(245, 255, 252, 255);
+        for (const auto& event : eventTags) {
+            if (event.date.size() != 10 || event.label.empty()) continue;
+            const int year = std::stoi(event.date.substr(0, 4));
+            const unsigned month = static_cast<unsigned>(std::stoi(event.date.substr(5, 2)));
+            const unsigned day = static_cast<unsigned>(std::stoi(event.date.substr(8, 2)));
+            if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+            const auto eventDay = std::chrono::sys_days(std::chrono::year{year} /
+                std::chrono::month{month} / std::chrono::day{day});
+            const TimestampNs eventTime = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                eventDay.time_since_epoch()).count();
+            const auto& candles = series.candles();
+            auto candle = std::lower_bound(candles.begin(), candles.end(), eventTime,
+                [](const Candle& item, TimestampNs time) { return item.openTime < time; });
+            std::size_t candleIndex = static_cast<std::size_t>(candle - candles.begin());
+            if (candleIndex >= candles.size()) candleIndex = candles.size() - 1;
+            if (candleIndex < visibleFirst || candleIndex > visibleLast) continue;
+            const float cx = static_cast<float>(viewport.xForIndex(static_cast<double>(candleIndex)));
+            const float cy = static_cast<float>(timeAxis.y - 10.5);
+            constexpr float radius = 8.5f;
+            const ImU32 markerFill = IM_COL32(event.red, event.green, event.blue, 245);
+            dl->AddCircleFilled(ImVec2(cx, cy), radius, markerFill, 20);
+            const ImVec2 textSize = ImGui::CalcTextSize(event.label.c_str());
+            dl->AddText(ImVec2(cx - textSize.x * 0.5f, cy - textSize.y * 0.5f), markerText, event.label.c_str());
+
+            const ImVec2 mouse = ImGui::GetIO().MousePos;
+            const float dx = mouse.x - cx;
+            const float dy = mouse.y - cy;
+            if (interactive && dx * dx + dy * dy <= (radius + 2.0f) * (radius + 2.0f)) {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                    m_resultPopupTitle = event.title;
+                    m_resultPopupDate = event.details.empty() ? event.date : event.details;
+                    m_resultPopupX = cx + 8.0f;
+                    m_resultPopupY = static_cast<float>(timeAxis.y) - 48.0f;
+                    m_resultPopupOpen = true;
+                }
+            }
+        }
+    }
     dl->PopClipRect();
+
+    if (m_resultPopupOpen) {
+        ImGui::SetNextWindowPos(ImVec2(m_resultPopupX, m_resultPopupY), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(250.0f, 0.0f), ImGuiCond_Always);
+        if (ImGui::Begin("Result announcement##quarterly_result", &m_resultPopupOpen,
+                         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse)) {
+            ImGui::TextUnformatted(m_resultPopupTitle.c_str());
+            ImGui::TextWrapped("%s", m_resultPopupDate.c_str());
+        }
+        ImGui::End();
+    }
 
     // -----------------------------------------------------------------------
     // Last-price line (TradingView style)

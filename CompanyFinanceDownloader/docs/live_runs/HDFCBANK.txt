@@ -1,0 +1,136 @@
+stockdata_example: symbol=HDFCBANK cache=sqlite:build\live_cache.sqlite bseFallback=off
+This performs live HTTP requests to NSE; respecting rate limits is the caller's responsibility.
+
+=== Result for HDFCBANK (NSE) ===
+requestedAt=2026-12-23T08:15:34Z  completedAt=2026-12-23T08:15:35Z  cancelled=no  hasAnyFailure=yes  hasPartial=yes
+HTTP counters: transportCalls=1 cacheHits=59 retries=0 dedupWaits=0
+
+Datasets (19):
+  quote                   Success          records=1  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:15:34Z
+      dataAsOf    : 23-Dec-2026 13:45:00
+      lastSuccess : 2026-12-23T08:15:35Z
+      sourceUrl   : https://www.nseindia.in/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolData&marketType=N&series=EQ&symbol=HDFCBANK
+  historical              Success          records=503  cache=no  stale=no
+      retrievedAt : 2026-12-23T08:15:34Z
+      dataAsOf    : 2026-12-22
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/historicalOR/generateSecurityWiseHistoricalData?from=23-12-2024&to=15-02-2025&symbol=HDFCBANK&type=priceVolumeDeliverable&series=ALL
+      notes       : window 55d: 14 API window(s), 0 failed; rows: 503 API, 0 archive
+  intraday                NotRequested     
+      (not requested by default; pass --intraday to include the 1-day chart)
+  financials.integrated   Success          records=14  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/integrated-filing-results?index=equities&type=Integrated%20Filing-%20Financials&symbol=HDFCBANK&page=1&size=20
+  financials.legacy       Success          records=137  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporates-financial-results?index=equities&period=Quarterly&symbol=HDFCBANK
+      notes       : Quarterly: 103 rows; Annual: 34 rows;
+  financials.xbrl         Partial          records=24  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      dataAsOf    : 2026-09-30
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://nsearchives.nseindia.in/corporate/xbrl/INTEGRATED_FILING_BANKING_1740913_17102026054812_WEB.xml
+      notes       : parsed 24 of 64 available XBRL instance(s) (limit 24 reached)
+  announcements           Success          records=2377  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      dataAsOf    : 17-Dec-2026 14:21:28
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-announcements?index=equities&symbol=HDFCBANK
+      notes       : 1 duplicate seq_id rows removed
+  shareholding.list       Success          records=46  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-share-holdings-master?index=equities&symbol=HDFCBANK
+  shareholding.xbrl       Partial          records=8  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      dataAsOf    : 2026-09-30
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://nsearchives.nseindia.in/corporate/xbrl/SHP_1733480_06102026050037_WEB.xml
+      notes       : parsed 8 of 37 available SHP XBRL instance(s) (limit 8 reached)
+  derivatives.quotes      NotRequested     
+      (not requested; pass --derivatives or use an index symbol such as NIFTY)
+  derivatives.contracts   NotRequested     
+      (not requested; pass --derivatives or use an index symbol such as NIFTY)
+  derivatives.optionChain NotRequested     
+      (not requested; pass --derivatives or use an index symbol such as NIFTY)
+  corporateActions        Success          records=20  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporates-corporateActions?index=equities&symbol=HDFCBANK
+  boardMeetings           Success          records=20  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-board-meetings?index=equities&symbol=HDFCBANK
+  eventCalendar           Success          records=72  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/event-calendar?index=equities&symbol=HDFCBANK
+  annualReports           Success          records=18  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/annual-reports?index=equities&symbol=HDFCBANK
+  creditRatings           Empty            records=0  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-credit-rating?index=equities&symbol=HDFCBANK
+      notes       : source returned 707 credit-rating rows across companies (route is not symbol-filtered); 0 matched ISIN/company name/symbol
+  insiderTrading          Success          records=20  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporates-pit?index=equities&symbol=HDFCBANK
+  pledgedData             Success          records=1  cache=yes  stale=yes
+      retrievedAt : 2026-12-23T08:15:34Z
+      lastSuccess : 2026-12-23T08:15:34Z
+      sourceUrl   : https://www.nseindia.in/api/corporate-pledgedata?index=equities&symbol=HDFCBANK
+
+Quote:
+  HDFC Bank Limited (HDFCBANK, series EQ, ISIN INE040A01034)
+  last=861.00  change=-3.70 (-0.43%)  prevClose=864.70  open=862.55  high=866.80  low=852.30  avg=858.54  vwap=0.00
+  volume=14721202  tradedValue(INR)=12638740765.08  deliveryQty=7164871  delivery%=53.04
+  marketCap(INR)=13290667337262  freeFloatMktCap(INR)=13179546188605  faceValue=1.00  52wHigh=1006.40  52wLow=669.20
+  priceBand=778.25-951.15  listingDate=08-Nov-1995 00:00:00  lastUpdateTime=23-Dec-2026 13:45:00
+  macroSector=Financial Services  sector=Financial Services  indices=Nifty 50
+
+Historical EOD prices:
+  requested 2024-12-23 .. 2026-12-23  candles=503  span=2024-12-23 .. 2026-12-22  apiRows=503  archiveRows=0  apiWindows=14 (failed 0)  truncated=false
+  first 5 candle(s) [date series open high low close vwap qty source]:
+    2024-12-23 EQ open=1782.00 high=1806.00 low=1781.30 close=1801.00 vwap=1798.41 qty=5522296 [nse.historicalOR]
+    2024-12-24 EQ open=1802.05 high=1808.70 low=1789.55 close=1798.10 vwap=1798.76 qty=7242917 [nse.historicalOR]
+    2024-12-26 EQ open=1798.55 high=1812.00 low=1780.75 close=1790.75 vwap=1793.76 qty=5240839 [nse.historicalOR]
+    2024-12-27 EQ open=1794.80 high=1805.95 low=1789.10 close=1798.25 vwap=1796.11 qty=3629665 [nse.historicalOR]
+    2024-12-30 EQ open=1792.20 high=1815.00 low=1771.00 close=1777.90 vwap=1785.20 qty=11111109 [nse.historicalOR]
+  latest candle: 2026-12-22 close=864.70 [nse.historicalOR]
+
+Financial results (canonical logical periods=128, listing rows=142, XBRL parsed=24, failed=0, truncated=true):
+  2026-09-30  Consolidated Original  integrated  seq=202132  xbrl=parsed  revenue=129358.69cr  netProfit=20700.03cr  EPS=13.43
+  2026-09-30  Standalone   Original  integrated  seq=202131  xbrl=parsed  revenue=97257.62cr  netProfit=19509.96cr  EPS=12.66
+  2026-06-30  Consolidated Original  integrated  seq=175752  xbrl=parsed  revenue=133110.36cr  netProfit=20382.69cr  EPS=12.50
+  2026-06-30  Standalone   Original  integrated  seq=175753  xbrl=parsed  revenue=92184.38cr  netProfit=19059.72cr  EPS=12.38
+  2026-03-31  Consolidated Original  integrated  seq=151456  xbrl=parsed  revenue=116919.94cr  netProfit=20350.76cr  EPS=13.22
+  2026-03-31  Standalone   Original  integrated  seq=151455  xbrl=parsed  revenue=89808.90cr  netProfit=19221.05cr  EPS=12.49
+  2025-12-31  Consolidated Original  integrated  seq=135633  xbrl=parsed  revenue=126927.27cr  netProfit=20691.04cr  EPS=12.88
+  2025-12-31  Standalone   Original  integrated  seq=135632  xbrl=parsed  revenue=90005.00cr  netProfit=18653.75cr  EPS=12.13
+  ... 120 more period(s)
+  XBRL figures above are converted to INR crore for display only (API values are INR).
+
+Shareholding pattern:
+  reports=46  xbrlParsed=8  xbrlFailed=0  truncated=true
+  2026-09-30  recordId=213324  revised=no  totalShares=15418597348
+      EmployeeBenefitsTrusts             shares=117978  ratio=0.0000
+      PublicShareholding                 shares=13367260503  ratio=1.0000
+      ShareholdingPattern                shares=15418597348  ratio=1.0000
+  2026-06-30  recordId=210483  revised=no  totalShares=15401327492
+      EmployeeBenefitsTrusts             shares=120336  ratio=0.0000
+      PublicShareholding                 shares=13349933102  ratio=1.0000
+      ShareholdingPattern                shares=15401327492  ratio=1.0000
+  2026-03-31  recordId=207379  revised=no  totalShares=15393368328
+      EmployeeBenefitsTrusts             shares=107566  ratio=0.0000
+      PublicShareholding                 shares=13336673318  ratio=1.0000
+      ShareholdingPattern                shares=15393368328  ratio=1.0000
+
+Latest announcement: 17-Dec-2026 14:21:28  [ESOP/ESOS/ESPS]  HDFC Bank Limited has informed the Exchange regarding Allotment of 1296876  Shares.
+Latest corporate action: exDate=2026-06-19  Dividend - Rs 13 Per Share
+Board meeting: 2027-01-16  Board Meeting Intimation
